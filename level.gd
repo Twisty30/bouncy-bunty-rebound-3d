@@ -1,6 +1,9 @@
 extends Node2D
 ## Builds and runs a level: story levels, boss fights, bootcamp (tutorial) and rush mode
 ## (time trial). Levels are text chunks from levels.gd; see the legend at the top of that file.
+##
+## This is the simulation: flat 2D physics in pixels, 36 to a tile, and none of it is drawn.
+## What you see is built and animated in 3D by world3d/view.gd, which watches this node.
 
 const Levels := preload("res://levels.gd")
 const PlayerScript := preload("res://player.gd")
@@ -9,17 +12,13 @@ const BossScript := preload("res://boss.gd")
 const HudScript := preload("res://hud.gd")
 const DialogScript := preload("res://dialog.gd")
 const Cast := preload("res://cast.gd")
-const TILES := preload("res://kenney_pixel-platformer/Tilemap/tilemap_packed.png")
-const BackdropScript := preload("res://backdrop.gd")
+const ViewScript := preload("res://world3d/view.gd")
 const Ui := preload("res://ui.gd")
 const Powers := preload("res://powers.gd")
-const PixelArt := preload("res://pixel_art.gd")
 
 const T := 36
 const GROUND := 12      # row of the ground's top
 const DEEP := 17        # ground runs down to this row, off the bottom of the screen
-const FILL := 120
-const BOTTOM := 140
 const ENEMY_CHARS := {"a": "bot", "f": "bat", "d": "drill", "R": "bigbot", "p": "shooter", "q": "ghost",
 	"T": "thwomp", "k": "spark", "s": "saw_h", "z": "saw_v", "F": "jet", "E": "arc", "i": "icicle"}
 const DUST := Color(0.96, 0.93, 0.86, 0.9)
@@ -59,6 +58,7 @@ var pickups := {}       # Vector2i -> {"type", "node", ...}
 var spikes := {}        # Vector2i -> 1 (floor) or -1 (ceiling)
 var springs := {}
 var liquid := {}        # column -> true
+var fresh_liquid: Array = []
 var crates := {}
 var crumbles := {}      # Vector2i -> body (meta "gone" while fallen)
 var levers := {}
@@ -77,23 +77,17 @@ var faders: Array = []     # fading platforms {"body", "shape", "art", "phase", 
 var fallers: Array = []    # falling platforms {"body", "shape", "art", "origin", "state", "t", "vy"}
 var shots: Array = []
 var zones: Array = []
-var floaters: Array = []   # [sprite, base_y] coins bobbing
 var coin_chain := 0
 var coin_chain_t := 0.0
 var cull_t := 0.0
 var shake_amt := 0.0
-var look := 0.0
 var storm_t := 6.0
 
-var ground_layers := {}    # theme -> TileMapLayer (each tinted for its theme)
-var tileset: TileSet
-var objects: TileMapLayer
-var liquid_layer: TileMapLayer
-var cam := Camera2D.new()
+var view: Node3D           # everything you see (world3d/view.gd)
+var cam := Node2D.new()    # where the 3D camera is looking, in simulation pixels
 var hud: CanvasLayer
 var dialog: CanvasLayer
 
-var backdrop: Node
 var look_theme := ""
 
 # rush mode
@@ -110,23 +104,10 @@ var last_tick := 11
 
 func _ready() -> void:
 	Game.pause_handler = toggle_pause
-	tileset = TileSet.new()
-	tileset.tile_size = Vector2i(18, 18)
-	var src := TileSetAtlasSource.new()
-	src.texture = TILES
-	src.texture_region_size = Vector2i(18, 18)
-	for y in 9:
-		for x in 20:
-			src.create_tile(Vector2i(x, y))
-	tileset.add_source(src)
-	liquid_layer = _layer(-1)
-	objects = _layer(1)
-	# pits read as pits: everything below ground level is in shadow
-	var depth := Polygon2D.new()
-	depth.polygon = PackedVector2Array([Vector2(-4000, GROUND * T), Vector2(400000, GROUND * T), Vector2(400000, (DEEP + 4) * T), Vector2(-4000, (DEEP + 4) * T)])
-	depth.vertex_colors = PackedColorArray([Color(0.05, 0.03, 0.12, 0.25), Color(0.05, 0.03, 0.12, 0.25), Color(0.05, 0.03, 0.12, 0.9), Color(0.05, 0.03, 0.12, 0.9)])
-	depth.z_index = -3
-	add_child(depth)
+	visible = false     # the simulation is never drawn
+	view = ViewScript.new()
+	add_child(view)
+	view.setup(self)
 
 	var chunks: Array = []
 	var big := ""
@@ -159,8 +140,6 @@ func _ready() -> void:
 			chunks = ["start"]
 	chunk_theme = theme
 	slippery = Levels.THEMES[theme].get("slippery", false)
-	backdrop = BackdropScript.new()
-	add_child(backdrop)
 	_apply_look(theme)
 
 	# pick which 3 gem spots are real gems
@@ -179,7 +158,9 @@ func _ready() -> void:
 		x += place_chunk(chunks[i], x, i + 1)
 	width = x
 	next_x = x
+	view.apron(width, theme, arena(), Game.mode == Game.Mode.TIME_TRIAL)
 	_commit_solids()
+	_end_walls()
 
 	if Game.debug_col > 0:
 		spawn_cell = Vector2i(Game.debug_col, 4)
@@ -190,21 +171,19 @@ func _ready() -> void:
 		p.schemes = Game.player_schemes[i]
 		p.level = self
 		add_child(p)
-		p.sprite.modulate = Game.TINTS[i]
-		p.tag.text = "P%d" % (i + 1) if Game.player_schemes.size() > 1 else ""
 		p.died.connect(_on_died.bind(p))
 		players.append(p)
+		view.add_bear(p, i)
 	_set_spawns()
 	for p in players:
 		p.position = p.spawn_point
 
-	cam.limit_bottom = 16 * T
-	cam.limit_left = 0
-	if Game.mode != Game.Mode.TIME_TRIAL:
-		cam.limit_right = maxi(width * T, 1152)
 	add_child(cam)
 	cam.position = respawn_point + Vector2(0, -80)
-	cam.make_current()
+	view.rig.min_x = 0.0
+	view.rig.max_x = float(width) if Game.mode != Game.Mode.TIME_TRIAL else INF
+	if arena():
+		view.rig.fixed = {"at": Vector3(17, 5.7, 0), "dist": 27.5, "yaw": 0.0, "pitch": -7.0, "follow": 0.12}
 
 	hud = HudScript.new()
 	add_child(hud)
@@ -213,6 +192,7 @@ func _ready() -> void:
 	add_child(dialog)
 	_ambient()
 	done_building = true
+	view._process(0.0)      # so the very first picture is right
 
 	if Game.mode == Game.Mode.STORY and Levels.LEVELS[Game.level].has("boss"):
 		boss = BossScript.new()
@@ -241,24 +221,6 @@ func _exit_tree() -> void:
 	Engine.time_scale = 1.0
 
 
-func _layer(z: int) -> TileMapLayer:
-	var l := TileMapLayer.new()
-	l.tile_set = tileset
-	l.scale = Vector2(2, 2)
-	l.z_index = z
-	l.collision_enabled = false
-	add_child(l)
-	return l
-
-
-func _ground(th: String) -> TileMapLayer:
-	if not ground_layers.has(th):
-		var l := _layer(0)
-		l.modulate = Levels.THEMES[th]["tint"]
-		ground_layers[th] = l
-	return ground_layers[th]
-
-
 ## Bottom-centre of a tile: where something standing in that tile has its feet.
 func _feet(cell: Vector2i) -> Vector2:
 	return Vector2((cell.x + 0.5) * T, (cell.y + 1) * T)
@@ -284,22 +246,29 @@ func floor_at(pos: Vector2) -> bool:
 	return crumbles.has(c) and not crumbles[c].get_meta("gone", false)
 
 
-func tile(idx: int) -> AtlasTexture:
-	var a := AtlasTexture.new()
-	a.atlas = TILES
-	a.region = Rect2(idx % 20 * 18, idx / 20 * 18, 18, 18)
-	return a
+## Which world's look the ground at pos has (Rush Mode mixes them).
+func theme_at(pos: Vector2) -> String:
+	var c := cell_of(pos)
+	for dy in 8:
+		if solid.has(c + Vector2i(0, dy)):
+			return solid[c + Vector2i(0, dy)]
+	return look_theme
 
 
-func _sprite(idx: int) -> Sprite2D:
-	var s := Sprite2D.new()
-	s.texture = tile(idx)
-	s.scale = Vector2(2, 2)
-	return s
+func arena() -> bool:
+	return Game.mode == Game.Mode.STORY and Levels.LEVELS[Game.level].has("boss")
 
 
-func _set_tile(layer: TileMapLayer, idx: int, x: int, y: int, alt: int = 0) -> void:
-	layer.set_cell(Vector2i(x, y), 0, Vector2i(idx % 20, idx / 20), alt)
+func multi() -> bool:
+	return Game.player_schemes.size() > 1
+
+
+## A spot in the simulation with nothing to draw: the 3D view reads its position.
+func _marker(at: Vector2) -> Node2D:
+	var n := Node2D.new()
+	n.position = at
+	add_child(n)
+	return n
 
 
 # ---------------------------------------------------------------- building
@@ -364,28 +333,24 @@ func place_chunk(chunk: String, x0: int, id: int) -> int:
 				"*":
 					_add_pickup(cell, "star")
 				"J":
-					var spr := _sprite(107)
-					spr.position = _mid(cell)
-					add_child(spr)
-					springs[cell] = spr
+					springs[cell] = true
+					view.spring(cell)
 					used[cell] = true
 				"B":
 					_add_crate(cell)
 				"x":
 					_add_crumble(cell)
 				"^":
-					_set_tile(objects, 68, cell.x, cell.y)
 					spikes[cell] = 1
+					view.spikes(cell, 1)
 					used[cell] = true
 				"v":
-					_set_tile(objects, 68, cell.x, cell.y, TileSetAtlasSource.TRANSFORM_FLIP_V)
 					spikes[cell] = -1
+					view.spikes(cell, -1)
 					used[cell] = true
 				"L":
-					var spr := _sprite(64)
-					spr.position = _mid(cell)
-					add_child(spr)
-					levers[cell] = {"id": id, "spr": spr, "on": false}
+					levers[cell] = {"id": id, "on": false}
+					view.lever(cell)
 					used[cell] = true
 				"D":
 					if r == 0 or c >= rows[r - 1].length() or rows[r - 1][c] != "D":
@@ -399,6 +364,7 @@ func place_chunk(chunk: String, x0: int, id: int) -> int:
 				"G":
 					goal_pos = _feet(cell)
 					used[cell] = true
+					view.portal(goal_pos)
 					Fx.play(self, "rune", goal_pos + Vector2(0, 4), {"scale": 1.6, "z": 1})
 					Fx.play(self, "portal", goal_pos, {"scale": 1.5, "z": 1})
 				"X":
@@ -460,68 +426,35 @@ func _commit_solids() -> void:
 		cs.position = Vector2(key.x + key.y + 1, span[0] + span[1] + 1) * T / 2.0
 		body.add_child(cs)
 		add_child(body)
-	# tiles: each new cell and its neighbours, so touching blocks join up
-	var todo := {}
-	for c: Vector2i in fresh:
-		for dx in [-1, 0, 1]:
-			for dy in [-1, 0, 1]:
-				todo[c + Vector2i(dx, dy)] = true
-	for c: Vector2i in todo:
-		_autotile(c)
-	if boss == null and not (Game.mode == Game.Mode.STORY and Levels.LEVELS[Game.level].has("boss")):
-		for c: Vector2i in fresh:
-			_decorate(c)
+	view.ground(fresh, solid, Game.mode == Game.Mode.TIME_TRIAL)
+	_commit_liquid()
 	fresh.clear()
 
 
-## Picks the edge / corner tile for a ground cell from which neighbours are solid.
-func _autotile(c: Vector2i) -> void:
-	if not solid.has(c):
-		return
-	var th: Dictionary = Levels.THEMES[solid[c]]
-	var up := solid.has(c + Vector2i.UP)
-	var down := solid.has(c + Vector2i.DOWN) or c.y >= DEEP
-	var left := solid.has(c + Vector2i.LEFT)
-	var right := solid.has(c + Vector2i.RIGHT)
-	var col := 2                      # middle
-	if not left and not right:
-		col = 0                       # single column, edges on both sides
-	elif not left:
-		col = 1                       # left edge / corner
-	elif not right:
-		col = 3                       # right edge / corner
-	var row: int
-	if not up:
-		row = th["top"] if down else th["thin"]
-	else:
-		row = FILL if down else BOTTOM
-	_set_tile(_ground(solid[c]), row + col, c.x, c.y)
+## Pools of water or lava: neighbouring columns become one surface.
+func _commit_liquid() -> void:
+	fresh_liquid.sort()
+	var i := 0
+	while i < fresh_liquid.size():
+		var j := i
+		while j + 1 < fresh_liquid.size() and fresh_liquid[j + 1] == fresh_liquid[j] + 1:
+			j += 1
+		view.pool("castle" if Levels.THEMES[chunk_theme].get("lava", false) else chunk_theme, fresh_liquid[i], fresh_liquid[j])
+		i = j + 1
+	fresh_liquid.clear()
 
 
-## Bushes, cacti, snowmen... on some open ground tops. Same every time for the same tile.
-func _decorate(c: Vector2i) -> void:
-	var above := c + Vector2i.UP
-	if solid.has(above) or used.has(above) or c.y > GROUND:
-		return
-	var decor: Array = Levels.THEMES[solid[c]]["decor"]
-	var roll := absi(hash(c * 7 + Vector2i(13, 5))) % 100
-	if solid[c] == "castle":
-		if c.x % 11 == 5 and c.y == GROUND and not solid.has(above + Vector2i.UP):
-			Fx.play(self, "torch", _feet(above) + Vector2(0, -30), {"z": -1})
-		return
-	if decor.is_empty() or roll >= 18:
-		return
-	var spr := _sprite(decor[roll % decor.size()])
-	spr.position = _mid(above)
-	spr.z_index = -1
-	add_child(spr)
+## Nobody walks off the ends of a level: a wall at each end, and scenery beyond it.
+func _end_walls() -> void:
+	var trial: bool = Game.mode == Game.Mode.TIME_TRIAL
+	for x in ([-1] if trial else [-1, width]):
+		_static(Vector2i(x, -40), Vector2(T, 60 * T))
 
 
 func _add_liquid(x: int) -> void:
-	liquid[x] = true
-	_set_tile(liquid_layer, 33, x, GROUND)
-	for yy in range(GROUND + 1, DEEP + 1):
-		_set_tile(liquid_layer, 53, x, yy)
+	if not liquid.has(x):
+		liquid[x] = true
+		fresh_liquid.append(x)
 
 
 func _static(cell: Vector2i, size: Vector2, one_way: bool = false) -> StaticBody2D:
@@ -537,19 +470,10 @@ func _static(cell: Vector2i, size: Vector2, one_way: bool = false) -> StaticBody
 	return body
 
 
-func _ledge_tiles(k: int) -> Array:
-	var t3: Array = Levels.THEMES[chunk_theme]["ledge"]
-	var out: Array = []
-	for i in k:
-		out.append(t3[1] if (i > 0 and i < k - 1) else (t3[0] if i == 0 else t3[2]))
-	return out
-
-
 func _add_ledge(cell: Vector2i, k: int) -> void:
 	_static(cell, Vector2(k * T, 12), true)
-	var tiles := _ledge_tiles(k)
+	view.ledge(cell, k, chunk_theme)
 	for i in k:
-		_set_tile(objects, tiles[i], cell.x + i, cell.y)
 		ledges[cell + Vector2i(i, 0)] = true
 		used[cell + Vector2i(i, 0)] = true
 
@@ -558,14 +482,14 @@ func _add_mushroom(cell: Vector2i, k: int) -> void:
 	var body := _static(cell, Vector2(k * T, T))
 	body.set_meta("bouncy", true)
 	for i in k:
-		var idx := 12 if i == k / 2 else (14 if i == 0 else (15 if i == k - 1 else 13))
-		_set_tile(objects, idx, cell.x + i, cell.y)
 		used[cell + Vector2i(i, 0)] = true
 	var sx := cell.x + k / 2
+	var stem := 0
 	for yy in range(cell.y + 1, DEEP + 1):   # stem down to the ground
-		if solid.has(Vector2i(sx, yy)) or objects.get_cell_source_id(Vector2i(sx, yy)) != -1:
+		if solid.has(Vector2i(sx, yy)) or ledges.has(Vector2i(sx, yy)) or spikes.has(Vector2i(sx, yy)):
 			break
-		_set_tile(objects, 52, sx, yy)
+		stem += 1
+	view.mushroom(cell, k, stem, body)
 
 
 func _add_mover(cell: Vector2i, ch: String) -> void:
@@ -577,11 +501,6 @@ func _add_mover(cell: Vector2i, ch: String) -> void:
 	cs.one_way_collision = true
 	cs.position = Vector2(1.5 * T, 6)
 	body.add_child(cs)
-	var tiles := _ledge_tiles(3)
-	for i in 3:
-		var spr := _sprite(tiles[i])
-		spr.position = Vector2((i + 0.5) * T, T / 2.0)
-		body.add_child(spr)
 	body.position = Vector2(cell.x * T, cell.y * T)
 	add_child(body)
 	var axis := Vector2(4 * T, 0)
@@ -590,29 +509,16 @@ func _add_mover(cell: Vector2i, ch: String) -> void:
 	elif ch == "|":
 		axis = Vector2(0, -5 * T)
 	movers.append({"body": body, "origin": body.position, "axis": axis, "period": 5.0 if ch == "|" else 4.4})
+	view.mover(movers.back())
 	used[cell] = true
-
-
-## A row of ledge tiles as children of a platform body, in a holder so they can fade or shake.
-func _platform_art(body: Node2D, k: int, at: Vector2, tint: Color) -> Node2D:
-	var art := Node2D.new()
-	art.position = at
-	var tiles := _ledge_tiles(k)
-	for i in k:
-		var spr := _sprite(tiles[i])
-		spr.position = Vector2((i + 0.5) * T, T / 2.0)
-		spr.modulate = tint
-		art.add_child(spr)
-	body.add_child(art)
-	return art
 
 
 ## Fading platform: solid, blinks, vanishes, comes back. ':' and ';' are out of step, so one
 ## of them is always there.
 func _add_fader(cell: Vector2i, k: int, phase: float) -> void:
 	var body := _static(cell, Vector2(k * T, 12), true)
-	var art := _platform_art(body, k, Vector2(-k * T / 2.0, -6.0), Color(0.75, 1.1, 1.5))
-	faders.append({"body": body, "shape": body.get_child(0), "art": art, "phase": phase, "on": true})
+	faders.append({"body": body, "shape": body.get_child(0), "phase": phase, "on": true})
+	view.fader(faders.back(), k)
 	for i in k:
 		used[cell + Vector2i(i, 0)] = true
 
@@ -629,10 +535,10 @@ func _add_faller(cell: Vector2i, k: int) -> void:
 	body.add_child(cs)
 	body.position = Vector2(cell.x * T, cell.y * T)
 	add_child(body)
-	var art := _platform_art(body, k, Vector2.ZERO, Color(1.3, 0.85, 0.6))
-	var f := {"body": body, "shape": cs, "art": art, "origin": body.position, "state": 0, "t": 0.0, "vy": 0.0}
+	var f := {"body": body, "shape": cs, "origin": body.position, "state": 0, "t": 0.0, "vy": 0.0}
 	body.set_meta("crumble", _faller_step.bind(f))
 	fallers.append(f)
+	view.faller(f, k)
 	for i in k:
 		used[cell + Vector2i(i, 0)] = true
 
@@ -649,12 +555,6 @@ func _update_platforms(delta: float) -> void:
 	for f in faders:
 		var c := fposmod(time / FADE_PERIOD + f["phase"], 1.0)
 		var on := c < FADE_BLINK
-		var a := 1.0
-		if c >= FADE_ON and on:
-			a = 0.3 if int(c * 70.0) % 2 == 0 else 0.95
-		elif not on:
-			a = 0.12
-		f["art"].modulate.a = a
 		if on != f["on"]:
 			f["on"] = on
 			f["shape"].set_deferred("disabled", not on)
@@ -662,21 +562,16 @@ func _update_platforms(delta: float) -> void:
 				Fx.burst(self, f["body"].position, 6, Color(0.7, 0.9, 1.0), 60.0, Vector2.UP, 180.0, 0.0, 4.0, 0.35)
 	for f in fallers:
 		var body: AnimatableBody2D = f["body"]
-		var art: Node2D = f["art"]
 		match f["state"]:
 			1:
 				f["t"] -= delta
-				art.position.x = sin(f["t"] * 90.0) * 2.0
 				if f["t"] <= 0.0:
-					art.position.x = 0.0
 					f["state"] = 2
 					f["vy"] = 0.0
 			2:
 				f["vy"] = minf(f["vy"] + 1500.0 * delta, 760.0)
 				body.position.y += f["vy"] * delta
-				var drop: float = body.position.y - f["origin"].y
-				art.modulate.a = clampf(1.0 - (drop - 3.0 * T) / (3.0 * T), 0.0, 1.0)
-				if drop > 7.0 * T:
+				if body.position.y - f["origin"].y > 7.0 * T:
 					f["state"] = 3
 					f["t"] = 2.5
 					f["shape"].set_deferred("disabled", true)
@@ -686,8 +581,7 @@ func _update_platforms(delta: float) -> void:
 					f["state"] = 0
 					body.position = f["origin"]
 					f["shape"].set_deferred("disabled", false)
-					art.modulate.a = 0.0
-					art.create_tween().tween_property(art, "modulate:a", 1.0, 0.3)
+					Fx.burst(self, body.position + Vector2(T * 1.5, 0), 8, DUST, 70.0, Vector2.UP, 180.0, 0.0, 5.0, 0.4)
 
 
 ## Coins (and rush mode clocks) fly to a bear with the coin magnet.
@@ -706,9 +600,7 @@ func _update_magnets(delta: float) -> void:
 			var d := node.position.distance_to(c)
 			if d > MAGNET_RANGE:
 				continue
-			if not item.get("pulled", false):
-				item["pulled"] = true
-				floaters = floaters.filter(func(f: Array) -> bool: return f[0] != node)
+			item["pulled"] = true
 			node.position = node.position.move_toward(c, (360.0 + (MAGNET_RANGE - d) * 5.0) * delta)
 			if node.position.distance_to(c) < 22.0:
 				_collect(p, cell)
@@ -732,74 +624,30 @@ func _power_list() -> Array:
 
 
 func _add_pickup(cell: Vector2i, type: String, bit: int = 0, kind: String = "") -> void:
-	var node: Node2D
-	var at := _feet(cell)
-	match type:
-		"coin":
-			node = _sprite(151)
-			node.position = _mid(cell)
-			add_child(node)
-			floaters.append([node, node.position.y])
-		"gem":
-			node = Fx.play(self, "gem", at + Vector2(0, -2), {"scale": 1.3, "z": 2})
-		"heart":
-			node = Fx.play(self, "heart", at, {"z": 2})
-		"star":
-			node = Fx.play(self, "star", at, {"z": 2})
-		"clock":
-			node = Fx.play(self, "orb", at + Vector2(0, -4), {"z": 2, "tint": Color(0.6, 1.4, 0.8)})
-		"shard":
-			node = Fx.play(self, "shard", at, {"scale": 2.0, "z": 2})
-		"power":
-			var info: Dictionary = Powers.POWERS[kind]
-			node = Node2D.new()
-			node.position = at
-			node.z_index = 2
-			add_child(node)
-			Fx.play(node, "orb", Vector2(0, -2), {"z": 0, "tint": info["tint"], "alpha": 0.85})
-			# a soap bubble around the icon, so power-ups stand out from coins and gems
-			var ring := PackedVector2Array()
-			for i in 20:
-				ring.append(Vector2(0, -21) + Vector2.from_angle(TAU * i / 20.0) * 19.0)
-			var fill := Polygon2D.new()
-			fill.polygon = ring
-			fill.color = Color(info["tint"].clamp(), 0.28)
-			node.add_child(fill)
-			var edge := Line2D.new()
-			edge.points = ring
-			edge.closed = true
-			edge.width = 3.0
-			edge.default_color = Color(1, 1, 1, 0.85)
-			node.add_child(edge)
-			var icon: Node2D = PixelArt.make(info["art"], Vector2(-4, -4))
-			icon.position = Vector2(0, -22)
-			icon.scale = Vector2(3, 3)
-			icon.bob = 1.0
-			icon.z_index = 1
-			node.add_child(icon)
-	pickups[cell] = {"type": type, "node": node, "bit": bit, "kind": kind}
+	pickups[cell] = {"type": type, "node": _marker(_mid(cell)), "bit": bit, "kind": kind}
 	used[cell] = true
+	view.pickup(cell, pickups[cell])
 
 
 func _add_crate(cell: Vector2i) -> void:
 	var body := _static(cell, Vector2(T, T))
-	body.add_child(_sprite(26))
 	crates[cell] = body
+	view.crate(cell)
 	used[cell] = true
 
 
 func _add_crumble(cell: Vector2i) -> void:
 	var body := _static(cell, Vector2(T, T))
-	var spr := _sprite(29)
-	spr.modulate = Color(0.95, 0.85, 0.78)
+	var spr := Node2D.new()     # unseen: its tweens drive the 3D block
 	body.add_child(spr)
+	view.crumble(cell, body, spr)
 	body.set_meta("gone", false)
 	body.set_meta("crumble", _crumble.bind(body, spr))
 	crumbles[cell] = body
 	used[cell] = true
 
 
-func _crumble(body: StaticBody2D, spr: Sprite2D) -> void:
+func _crumble(body: StaticBody2D, spr: Node2D) -> void:
 	if body.get_meta("gone") or body.has_meta("shaking"):
 		return
 	body.set_meta("shaking", true)
@@ -825,12 +673,10 @@ func _crumble(body: StaticBody2D, spr: Sprite2D) -> void:
 func _add_door(cell: Vector2i, k: int, id: int) -> void:
 	var body := _static(cell, Vector2(T, k * T))
 	for i in k:
-		var spr := _sprite(28)
-		spr.position = Vector2(0, (i - (k - 1) / 2.0) * T)
-		body.add_child(spr)
 		door_cells[cell + Vector2i(0, i)] = body
 		used[cell + Vector2i(0, i)] = true
 	doors.get_or_add(id, []).append(body)
+	view.door(body, k)
 
 
 func _add_enemy(kind: String, cell: Vector2i) -> Node2D:
@@ -850,8 +696,7 @@ func _add_enemy(kind: String, cell: Vector2i) -> Node2D:
 ## Sky, hills and weather for a theme. Rush mode calls this again in each new zone.
 func _apply_look(th: String) -> void:
 	look_theme = th
-	backdrop.set_theme(th)
-	liquid_layer.modulate = Color(3.4, 0.7, 0.22) if Levels.THEMES[th].get("lava", false) else Color(1, 1, 1, 0.85)
+	view.set_theme(th)
 
 
 ## Butterflies, birds, bats and wisps drifting about, for life.
@@ -946,12 +791,8 @@ func _check_cells(p: CharacterBody2D) -> void:
 						p.velocity.y = -360.0
 			if springs.has(cell) and p.velocity.y >= 0.0 and p.position.y > cy * T + 14.0:
 				p.bounce(p.SPRING_VELOCITY, "spring")
-				var spr: Sprite2D = springs[cell]
-				spr.texture = tile(108)
+				view.spring_fired(cell)
 				Fx.burst(self, _feet(cell), 8, DUST, 160.0, Vector2.UP, 60.0, 300.0, 4.0, 0.4)
-				var tw := spr.create_tween()
-				tw.tween_interval(0.25)
-				tw.tween_callback(func() -> void: spr.texture = tile(107))
 
 
 func _collect(p: CharacterBody2D, cell: Vector2i) -> void:
@@ -965,11 +806,7 @@ func _collect(p: CharacterBody2D, cell: Vector2i) -> void:
 			coin_chain_t = 0.6
 			Game.sfx("coin", 1.0 + coin_chain * 0.04)
 			Fx.burst(self, at, 6, Color(1.0, 0.9, 0.3), 110.0, Vector2.UP, 180.0, 150.0, 4.0, 0.4)
-			var tw := node.create_tween().set_parallel()
-			tw.tween_property(node, "position:y", at.y - 40.0, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-			tw.tween_property(node, "modulate:a", 0.0, 0.3)
-			tw.chain().tween_callback(node.queue_free)
-			floaters = floaters.filter(func(f: Array) -> bool: return f[0] != node)
+			node.queue_free()
 		"gem":
 			gems_got |= 1 << int(item["bit"])
 			hud.set_gems(gems_got)
@@ -1020,19 +857,7 @@ func _collect(p: CharacterBody2D, cell: Vector2i) -> void:
 
 
 func _float_text(at: Vector2, text: String, color: Color) -> void:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", 14)
-	l.add_theme_color_override("font_color", color)
-	l.add_theme_color_override("font_outline_color", Color(0.1, 0.08, 0.2))
-	l.add_theme_constant_override("outline_size", 6)
-	l.position = at + Vector2(-30, -30)
-	l.z_index = 9
-	add_child(l)
-	var tw := l.create_tween().set_parallel()
-	tw.tween_property(l, "position:y", l.position.y - 46.0, 0.8).set_ease(Tween.EASE_OUT)
-	tw.tween_property(l, "modulate:a", 0.0, 0.3).set_delay(0.5)
-	tw.chain().tween_callback(l.queue_free)
+	view.float_text(at, text, color)
 
 
 ## Levers next to the bear get pulled.
@@ -1045,12 +870,10 @@ func interact(p: CharacterBody2D) -> void:
 				continue
 			var lever: Dictionary = levers[cell]
 			lever["on"] = true
-			var spr: Sprite2D = lever["spr"]
-			spr.texture = tile(66)
-			_pop(spr)
+			view.lever_pulled(cell)
 			shake(3.0)
 			Game.sfx("lever")
-			Fx.play(self, "hit", spr.position, {"z": 8, "scale": 0.7})
+			Fx.play(self, "hit", _mid(cell), {"z": 8, "scale": 0.7})
 			for door: StaticBody2D in doors.get(lever["id"], []):
 				door.get_child(0).set_deferred("disabled", true)
 				for cell2 in door_cells.keys():
@@ -1102,6 +925,7 @@ func _break_crate(cell: Vector2i, dir: int) -> void:
 	var body: StaticBody2D = crates[cell]
 	crates.erase(cell)
 	body.queue_free()
+	view.crate_broken(cell, dir)
 	var at := _mid(cell)
 	Fx.play(self, "hit", at, {"z": 8})
 	Fx.burst(self, at, 12, Color(0.78, 0.55, 0.36), 220.0, Vector2(dir * 0.6, -1.0), 70.0, 600.0, 7.0, 0.6)
@@ -1110,18 +934,12 @@ func _break_crate(cell: Vector2i, dir: int) -> void:
 		return
 	for i in 2:
 		players[0].coins += 1
-		var coin := _sprite(151)
-		coin.position = at
-		coin.z_index = 6
-		add_child(coin)
-		var tw := coin.create_tween().set_parallel()
-		tw.tween_property(coin, "position", at + Vector2((i * 2 - 1) * 26.0, -54.0), 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tw.tween_property(coin, "modulate:a", 0.0, 0.2).set_delay(0.3)
-		tw.chain().tween_callback(coin.queue_free)
+		view.loose_coin(at, i * 2.0 - 1.0)
 	Game.sfx("coin", 1.2, 0.7)
 
 
-func mushroom_bounced(_body: Node, at: Vector2) -> void:
+func mushroom_bounced(body: Node, at: Vector2) -> void:
+	view.mushroom_bounced(body)
 	Fx.burst(self, at, 10, Color(1, 0.85, 0.85), 140.0, Vector2.UP, 60.0, 400.0, 4.0, 0.45)
 	Fx.play(self, "thud", at, {"z": 6, "scale": 0.8, "tint": Color(1.0, 0.8, 0.8)})
 
@@ -1198,6 +1016,7 @@ func _update_zones(delta: float) -> void:
 func player_hurt(p: CharacterBody2D) -> void:
 	Game.hitstop(0.07)
 	shake(6.0)
+	view.post.hurt = 1.0
 	hud.heart_lost(players.find(p))
 
 
@@ -1267,53 +1086,22 @@ func flash_screen(color: Color) -> void:
 func _process(delta: float) -> void:
 	if not done_building or players.is_empty():
 		return
-	var center := Vector2.ZERO
-	var vx := 0.0
-	for p in players:
-		center += p.position
-		vx += p.velocity.x
-	vx /= players.size()
-	look = lerpf(look, clampf(vx * 0.3, -90.0, 90.0), 1.0 - exp(-3.0 * delta))
-	var target := center / players.size() + Vector2(look, -80)
-	if boss != null:
-		target = Vector2(17 * T, 5.5 * T)
-	cam.position = cam.position.lerp(target, 1.0 - exp(-6.0 * delta))
 	shake_amt = move_toward(shake_amt, 0.0, 30.0 * delta)
-	cam.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake_amt
-
-	backdrop.scroll(cam.get_screen_center_position().x, cam.get_screen_center_position().y, delta)
-
-	# coins spin and bob
-	var now := Time.get_ticks_msec() / 1000.0
-	for f in floaters:
-		var s: Sprite2D = f[0]
-		if not is_instance_valid(s):
-			continue
-		var phase := now * 3.0 + s.position.x * 0.03
-		s.position.y = f[1] + sin(phase) * 3.0
-		s.scale.x = 2.0 * maxf(absf(cos(phase * 0.8)), 0.15)
-	liquid_layer.position.y = sin(now * 2.0) * 2.0
-
 	if look_theme == "storm" and not done:
 		storm_t -= delta
 		if storm_t <= 0.0:
 			storm_t = randf_range(5.0, 11.0)
-			hud.flash(Color(1, 1, 1, 0.22), 0.5)
+			view.env.lightning(1.0)
 			Game.sfx("zap", 0.45, 0.35)
 
 
 ## Shake the camera. Bigger hits win over smaller ones.
 func shake(amount: float) -> void:
+	if amount >= 5.0:
+		view.rig.punch(minf(amount * 0.22, 3.0))
+		view.post.hit = maxf(view.post.hit, minf(amount / 16.0, 1.0))
 	if Game.setting("shake"):
 		shake_amt = maxf(shake_amt, amount)
-
-
-## Quick bounce-scale on a sprite (levers).
-func _pop(s: Node2D) -> void:
-	var base := s.scale
-	s.scale = base * Vector2(1.4, 0.6)
-	var tw := s.create_tween()
-	tw.tween_property(s, "scale", base, 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
 
 func _wait(seconds: float) -> Signal:
@@ -1354,6 +1142,7 @@ func _enter_portal() -> void:
 	done = true
 	Game.touch.set_active(false)
 	Game.sfx("goal")
+	view.goal_reached()
 	for p in players:
 		p.frozen = true
 		p.velocity = Vector2.ZERO

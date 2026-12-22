@@ -1,6 +1,8 @@
 extends Node
-## Autoload "Fx": plays the pixel art effects in res://fx (sprite sheets rendered from the
-## pixelfx library by tools/build_fx.mjs) and little square-pixel particle bursts.
+## Autoload "Fx": plays effects. On the HUD and in menus they are the pixel art sheets in
+## res://fx (rendered from the pixelfx library by tools/build_fx.mjs). Inside a 3D level or
+## cutscene the same call shows the 3D version instead (fx3d/fx3d.gd); the 2D sprite is still
+## made, unseen, because the game reads its timing and moves it about.
 
 const FxData := preload("res://fx_data.gd")
 const FxSprite := preload("res://fx_sprite.gd")
@@ -23,6 +25,18 @@ func tex(fx: String) -> Texture2D:
 	return cache[fx]
 
 
+## The 3D view that draws what happens under this node, or null for menus and the HUD.
+func view_of(node: Node) -> Node:
+	while node != null:
+		if node is CanvasLayer:
+			return null
+		var v: Variant = node.get("view")
+		if v is Node3D:
+			return v
+		node = node.get_parent()
+	return null
+
+
 ## Length of an effect in seconds at normal speed.
 func length(fx: String) -> float:
 	var d: Array = FxData.DATA[fx]
@@ -37,7 +51,9 @@ func play(parent: Node, fx: String, pos: Vector2, opts: Dictionary = {}) -> Spri
 		return null
 	var d: Array = FxData.DATA[fx]
 	var s: Sprite2D = FxSprite.new()
-	s.texture = tex(fx)
+	var view := view_of(parent)
+	if view == null:
+		s.texture = tex(fx)
 	s.hframes = d[7]
 	s.vframes = ceili(d[2] / float(d[7]))
 	s.centered = false
@@ -63,6 +79,8 @@ func play(parent: Node, fx: String, pos: Vector2, opts: Dictionary = {}) -> Spri
 		s.follow = opts["follow"]
 		s.follow_offset = opts.get("follow_offset", Vector2.ZERO)
 	parent.add_child(s)
+	if view != null:
+		view.twin(s, fx, opts)
 	return s
 
 
@@ -71,6 +89,13 @@ func burst(parent: Node, pos: Vector2, amount: int, color: Color, speed: float =
 		dir: Vector2 = Vector2.UP, spread: float = 70.0, gravity: float = 300.0,
 		size: float = 4.0, lifetime: float = 0.45) -> void:
 	if parent == null or not is_instance_valid(parent) or not parent.is_inside_tree():
+		return
+	var view := view_of(parent)
+	if view != null:
+		var at := pos
+		if parent is Node2D and parent != view.get_parent():
+			at = view.get_parent().to_local(parent.to_global(pos))
+		view.burst(at, amount, color, speed, dir, spread, gravity, size, lifetime)
 		return
 	var p := CPUParticles2D.new()
 	p.position = pos

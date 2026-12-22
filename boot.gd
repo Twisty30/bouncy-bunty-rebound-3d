@@ -1,18 +1,28 @@
 extends Control
-## The first thing you see: a loading bar (it really is loading the effect sheets), then the
+## The first thing you see: a loading bar (it really is loading the 3D models and effects), then the
 ## logo crashes in, and any button takes you to the menu.
 
 const Ui := preload("res://ui.gd")
-const BackdropScript := preload("res://backdrop.gd")
-const WALK := preload("res://little-bear-walk.png")
-const Skins := preload("res://skins.gd")
+const DioramaScript := preload("res://world3d/diorama.gd")
+const LogoScript := preload("res://world3d/logo3d.gd")
+const PortraitScript := preload("res://world3d/portrait.gd")
+const FoeScript := preload("res://actors3d/foe3d.gd")
+const Props := preload("res://props3d/props.gd")
 ## The title and text draw above every effect (effects use z 4-5).
 const UI_Z := 20
 
+## Everybody and everything that moves. They stand in front of the camera for a moment behind the
+## dark loading screen, so the graphics card already knows them when they walk on.
+const CAST := ["bot", "bigbot", "drill", "shooter", "bat", "ghost", "thwomp", "thwomp:snow", "thwomp:castle", "spark", "spark:storm",
+	"icicle", "jet", "arc", "clank", "drill_boss", "block", "flap"]
+const THINGS := ["coin", "gem", "heart", "star", "clock", "shard", "crystal", "bubble", "crate", "crate_bits", "crumble", "door", "lever",
+	"spring", "lift", "spikes", "mush_cap", "mush_stem", "plank", "cloudplat", "fader", "faller", "portal", "torch"]
+
 ## Effects used all the time: loaded up front so the first hit in a level never stutters.
-const CORE := ["t_pixel", "t_diamond", "t_iris", "t_star", "t_slash", "claw", "uppercut", "xslash", "hit", "crit",
-	"thud", "landing", "pow", "poof", "respawn", "collect", "gem", "heart", "star", "portal", "rune", "sunburst",
-	"levelup", "confetti", "firework", "banner_clear", "heart_lost", "impact_frame", "butterfly", "slam"]
+const CORE := ["res://models/bear.glb", "res://models/hats.glb", "res://models/foes.glb", "res://models/bosses.glb", "res://models/props.glb", "res://models/nature.glb",
+	"res://level.tscn", "res://world3d/view.gd"]
+const SHEETS := ["t_pixel", "t_diamond", "t_iris", "t_star", "t_slash", "rune", "levelup", "confetti", "firework",
+	"banner_clear", "heart_lost", "impact_frame", "mana_burst", "crit", "xslash"]
 const TIPS := ["TAP CLAW THREE TIMES FOR A COMBO FINISHER.", "GROUND POUNDS HIT HARDEST. JUMP, THEN DOWN!",
 	"JUMP AT A WALL, THEN JUMP AGAIN TO KICK OFF IT.", "DASHING THROUGH A BADDIE HURTS IT, NOT YOU.",
 	"EVERY LEVEL HIDES 3 GEMS.", "DRILLS HAVE SPIKY HATS. DO NOT STOMP THEM!", "A DIZZY BOSS TAKES EXTRA DAMAGE."]
@@ -20,22 +30,28 @@ const TIPS := ["TAP CLAW THREE TIMES FOR A COMBO FINISHER.", "GROUND POUNDS HIT 
 var black := ColorRect.new()
 var fx_layer := Node2D.new()
 var bar_fill := ColorRect.new()
-var runner := Sprite2D.new()
+var runner := PortraitScript.new()
 var load_box := Control.new()
-var backdrop: Node
+var diorama: Node3D
+var logo: Node3D
 var t := 0.0
 var ready_for_input := false
+static var keep: Array = []      # loaded things stay in memory for the levels
 var leaving := false
 var press_label: Label
 
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	backdrop = BackdropScript.new()
-	backdrop.horizon = 0.5
-	add_child(backdrop)
-	backdrop.set_theme("grass")
-	backdrop.weather_layer.layer = -4
+	diorama = DioramaScript.new()
+	add_child(diorama)
+	diorama.setup()
+	diorama.set_theme("grass")
+	diorama.dist = 8.2
+	diorama.low = 1.9
+	logo = LogoScript.new()
+	diorama.rig.cam.add_child(logo)
+	logo.visible = false
 	black.set_anchors_preset(Control.PRESET_FULL_RECT)
 	black.color = Color(0.07, 0.05, 0.13)
 	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -61,14 +77,12 @@ func _ready() -> void:
 	bar_fill.position = back.position + Vector2(6, 6)
 	bar_fill.size = Vector2(0, 18)
 	load_box.add_child(bar_fill)
-	runner.texture = WALK
-	runner.hframes = 4
-	runner.centered = false
-	runner.offset = Vector2(-16.5, -32)
-	runner.scale = Vector2(2, 2)
-	Skins.dress(runner)
-	runner.position = back.position + Vector2(0, -2)
+	runner.size = Vector2(120, 120)
 	load_box.add_child(runner)
+	runner.show_who("BUNTY", "full")
+	runner.base_yaw = 8.0
+	runner.actor.run = 1.0
+	runner.position = back.position + Vector2(-60, -112)
 	var tip := Ui.label(TIPS.pick_random(), 12, Color(0.8, 0.8, 0.95), 4)
 	tip.size = Vector2(v.x, 20)
 	tip.position = Vector2(0, v.y / 2.0 + 96)
@@ -79,8 +93,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	t += delta
-	backdrop.scroll(t * 30.0, 252.0, delta)
-	runner.frame = int(t * 12.0) % 4
+	logo.place(diorama.rig.cam, 0.66, 0.74)
 	if press_label != null:
 		press_label.modulate.a = 0.55 + 0.45 * sin(t * 5.0)
 
@@ -97,25 +110,46 @@ func _input(event: InputEvent) -> void:
 		Game.go("res://menu.tscn", "t_star")
 
 
+func _rehearse(what: String, alive: bool) -> void:
+	var n: Node3D
+	if alive:
+		n = FoeScript.new()
+		diorama.add_child(n)
+		n.setup(what.get_slice(":", 0), what.get_slice(":", 1) if ":" in what else "grass")
+	else:
+		n = Props.make(what)
+		diorama.add_child(n)
+	var cam: Camera3D = diorama.rig.cam
+	n.global_position = cam.global_position - cam.global_basis.z * 9.0
+	get_tree().create_timer(0.12).timeout.connect(n.queue_free)
+
+
 func _run() -> void:
 	var v := get_viewport_rect().size
-	# 1. load the effect sheets, a couple per frame, with a real progress bar
+	# 1. load the models and effect sheets, with a real progress bar
 	var started := Time.get_ticks_msec()
-	for i in CORE.size():
-		Fx.tex(CORE[i])
-		var k := (i + 1) / float(CORE.size())
+	var all: Array = CORE + CAST + THINGS + SHEETS
+	for i in all.size():
+		if i < CORE.size():
+			if ResourceLoader.exists(all[i]):
+				keep.append(load(all[i]))
+		elif i < CORE.size() + CAST.size() + THINGS.size():
+			_rehearse(all[i], i < CORE.size() + CAST.size())
+		else:
+			Fx.tex(all[i])
+		var k := (i + 1) / float(all.size())
 		bar_fill.size.x = 488.0 * k
-		runner.position.x = bar_fill.position.x + 488.0 * k
-		if i % 2 == 1:
+		runner.position.x = bar_fill.position.x + 488.0 * k - 60.0
+		if i % 2 == 0 or i < CORE.size():
 			await get_tree().process_frame
-			if not is_inside_tree():
-				return
+		if not is_inside_tree():
+			return
 	while Time.get_ticks_msec() - started < 900:
 		await get_tree().process_frame
 		if not is_inside_tree():
 			return
 	Game.sfx("checkpoint", 1.2, 0.6)
-	Fx.play(fx_layer, "collect", runner.position + Vector2(0, -10), {"scale": 2.0})
+	Fx.play(fx_layer, "collect", runner.position + Vector2(60, 60), {"scale": 2.0})
 	await get_tree().create_timer(0.35).timeout
 	load_box.visible = false
 
@@ -127,42 +161,21 @@ func _run() -> void:
 	await get_tree().create_timer(0.45).timeout
 	Game.music("title")
 
-	# 3. BOUNCY BUNTY drops in letter by letter
-	var glow := Fx.play(fx_layer, "sunburst", Vector2(v.x / 2.0, 250), {"scale": 6.0, "alpha": 0.0, "z": -1})
-	glow.create_tween().tween_property(glow, "modulate:a", 0.7, 0.6)
-	var word := "BOUNCY BUNTY"
-	var size := 76
-	var font: Font = Game.FONT
-	var total := font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	var x := v.x / 2.0 - total / 2.0
-	for i in word.length():
-		var ch := word[i]
-		var w := font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-		if ch != " ":
-			var l := Ui.label(ch, size, Ui.CREAM, 20)
-			l.position = Vector2(x, -160)
-			l.z_index = UI_Z
-			add_child(l)
-			var drop := l.create_tween()
-			drop.tween_property(l, "position:y", 150.0, 0.32).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-			drop.tween_callback(Fx.burst.bind(self, Vector2(x + w / 2.0, 240), 6, Color(1, 0.96, 0.84), 120.0, Vector2.UP, 80.0, 400.0, 6.0, 0.4))
+	# 3. BOUNCY BUNTY drops in letter by letter, in 3D
+	logo.visible = true
+	logo.fly_in()
+	for i in 12:
+		if i != 6:
 			Game.sfx("bounce", 0.9 + i * 0.04, 0.6)
-			await get_tree().create_timer(0.07).timeout
-		x += w
-	await get_tree().create_timer(0.45).timeout
+		await get_tree().create_timer(0.07).timeout
+	await get_tree().create_timer(0.55).timeout
 
-	# 4. REBOUND slams in with a claw slash
-	var re := Ui.label("REBOUND", 64, Ui.GOLD, 20)
-	re.size = Vector2(v.x, 90)
-	re.position = Vector2(0, 258)
-	re.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	re.z_index = UI_Z
-	add_child(re)
-	Ui.pop(re, 5.0, 0.22)
-	re.rotation = -0.04
-	Fx.play(fx_layer, "impact_frame", v / 2.0, {"scale": maxf(v.x / 320.0, v.y / 180.0), "alpha": 0.85})
-	Fx.play(fx_layer, "xslash", Vector2(v.x / 2.0 - 230, 380), {"scale": 4.0})
-	Fx.play(fx_layer, "crit", Vector2(v.x / 2.0, 330), {"scale": 3.5})
+	# 4. REBOUND slams in
+	logo.slam()
+	await get_tree().create_timer(0.2).timeout
+	diorama.rig.punch(5.0)
+	diorama.post.hit = 1.0
+	diorama.env.lightning(0.7)
 	Game.sfx("slash", 0.7)
 	Game.sfx("boss_hit", 0.8)
 	await get_tree().create_timer(0.5).timeout

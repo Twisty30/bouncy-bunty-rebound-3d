@@ -5,6 +5,7 @@ extends Node
 enum Mode { TUTORIAL, TIME_TRIAL, STORY }
 ## Story difficulty: what a death costs. Coins are never lost on any of them.
 enum Difficulty { EASY, MEDIUM, HARD, HARDCORE }
+const GFX_NAMES := ["LOW", "MEDIUM", "HIGH", "ULTRA"]
 const DIFFICULTY_NAMES := ["EASY", "MEDIUM", "HARD", "HARDCORE"]
 const DIFFICULTY_INFO := [
 	"DIE AS MUCH AS YOU LIKE: YOU RESTART THE LEVEL",
@@ -412,7 +413,7 @@ func equip(slot: String, id: String) -> void:
 
 func erase_save() -> void:
 	var keep := {}
-	for k in ["touch", "music", "sfx", "shake", "fullscreen"]:
+	for k in DEFAULTS:
 		keep[k] = setting(k)
 	save = ConfigFile.new()
 	for k in keep:
@@ -422,7 +423,8 @@ func erase_save() -> void:
 
 # ---------------------------------------------------------------- settings
 
-const DEFAULTS := {"touch": 0, "music": 7, "sfx": 8, "shake": true, "fullscreen": false}
+## gfx: 0 low .. 3 ultra. cam: 0 side view, 1 three-quarter, 2 close up (see world3d/camera.gd).
+const DEFAULTS := {"touch": 0, "music": 7, "sfx": 8, "shake": true, "fullscreen": false, "gfx": 2, "cam": 0}
 
 
 func setting(key: String) -> Variant:
@@ -535,6 +537,8 @@ func _setup_inputs() -> void:
 	_add_key("pause", KEY_ESCAPE)
 	_add_key("pause", KEY_P)
 	_button("pause", JOY_BUTTON_START)
+	_add_key("camera", KEY_C)
+	_button("camera", JOY_BUTTON_RIGHT_STICK)
 	_add_key("back", KEY_ESCAPE)
 	_button("back", JOY_BUTTON_B)
 	for k in [KEY_ENTER, KEY_SPACE, KEY_W, KEY_UP, KEY_E, KEY_F, KEY_J]:
@@ -584,7 +588,9 @@ func _axis(action: String, axis: JoyAxis, value: float, deadzone: float = 0.3) -
 #   --scene=menu | story:12 | trial | tutorial | cutscene:intro   jump straight somewhere
 #   --bot            hold right, jump and claw on a timer (smoke test)
 #   --shot=file.png --at=3.5      save a screenshot after that many seconds, then quit
-#   --testall        build all 50 levels one after another, then quit
+#   --testall[=1-25]  build all 50 levels (or some) one after another, then quit
+#   --tour=story:0@3,story:20#60/1@2,shop@2 --shot=out   one picture of each: out0.png, out1.png...
+#                    (#60 = start at column 60, /1 = camera mode 1, @2 = after 2 seconds, + = same place, pause)
 #   --coins=500 --wear=golden,crown   try out the bear shop (nothing is saved unless you buy)
 
 var debug_shot := ""
@@ -598,6 +604,7 @@ var debug_dir := 1
 var debug_touch := false
 var debug_hold := 0
 var debug_t := 0.0
+var touring := false
 
 
 func _debug_args() -> void:
@@ -626,23 +633,34 @@ func _debug_args() -> void:
 			debug_touch = true
 		elif a.begins_with("--coins="):   # test the shop: coins in the bank for this run only
 			save.set_value("shop", "coins", int(a.trim_prefix("--coins=")))
+		elif a.begins_with("--gfx="):     # graphics setting 0..3 for this run only
+			save.set_value("settings", "gfx", clampi(int(a.trim_prefix("--gfx=")), 0, 3))
+		elif a.begins_with("--players="): # co-op with 2 or 3 bears
+			player_schemes = [[[1, 2, 3]], [[1], [2]], [[1], [2], [3]]][clampi(int(a.trim_prefix("--players=")), 1, 3) - 1]
 		elif a.begins_with("--wear="):    # --wear=skin,hat for this run only
 			var w := a.trim_prefix("--wear=").split(",")
 			save.set_value("shop", "skin", w[0])
 			if w.size() > 1:
 				save.set_value("shop", "hat", w[1])
-		elif a == "--testall":
-			_test_all.call_deferred()
+		elif a.begins_with("--testall"):
+			var part := a.trim_prefix("--testall=").split("-")
+			_test_all.call_deferred(int(part[0]) if part.size() == 2 else 0, int(part[1]) if part.size() == 2 else LEVEL_COUNT)
+		elif a.begins_with("--tour="):
+			_tour.call_deferred(a.trim_prefix("--tour=").split(","))
+			touring = true
 	if debug_mode == "wall":
 		get_tree().physics_frame.connect(_debug_wall)
-	if debug_shot != "" or debug_bot:
+	if (debug_shot != "" and not touring) or debug_bot:
 		var timer := Timer.new()
 		timer.wait_time = 0.1
 		timer.autostart = true
 		timer.timeout.connect(_debug_tick)
 		add_child(timer)
-	if scene == "":
-		return
+	if scene != "":
+		_debug_goto.call_deferred(scene)
+
+
+func _debug_goto(scene: String) -> void:
 	var parts := scene.split(":")
 	var path := "res://menu.tscn"
 	match parts[0]:
@@ -663,7 +681,50 @@ func _debug_args() -> void:
 			menu_page = parts[0]
 		"storypage":
 			menu_page = "story"
-	get_tree().change_scene_to_file.call_deferred(path)
+		"menu":
+			menu_page = ""
+	get_tree().change_scene_to_file(path)
+
+
+## Visit a list of places and take a picture of each.
+func _tour(stops: PackedStringArray) -> void:
+	var shot := debug_shot
+	debug_shot = ""
+	for i in stops.size():
+		var at := stops[i].split("@")
+		var view := at[0].split("/")
+		var place := view[0].split("#")
+		save.set_value("settings", "cam", int(view[1]) if view.size() > 1 else 0)
+		debug_col = int(place[1]) if place.size() > 1 else 0
+		if place[0] == "pause":
+			get_tree().current_scene.toggle_pause()
+		elif place[0] != "+":      # "+" stays where it is
+			_debug_goto(place[0])
+			for k in 6:            # let it load first
+				await get_tree().process_frame
+		var stay := (float(at[1]) if at.size() > 1 else 2.0) * 1000.0
+		var from := Time.get_ticks_msec()
+		var last := Time.get_ticks_usec()
+		var frames: Array[float] = []
+		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+		while Time.get_ticks_msec() - from < stay:
+			await get_tree().process_frame
+			var now := Time.get_ticks_usec()
+			frames.append((now - last) / 1000.0)
+			last = now
+		var gpu := RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
+		var worst: float = frames.max()
+		var calm := frames.slice(frames.size() / 3)       # without the first moments after loading
+		var total := 0.0
+		for f in calm:
+			total += f
+		if shot != "":
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s%d.png" % [shot, i])
+		print("%-18s %5.1f fps  worst %4.0f ms (later %3.0f)  gpu %4.1f ms  draws %d  tris %dk  vram %d MB" % [stops[i], 1000.0 * calm.size() / total,
+			worst, calm.max(), gpu, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+			Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
+	get_tree().quit()
 
 
 ## Test bot: run right and wall-kick up whatever it meets.
@@ -692,7 +753,7 @@ func _debug_tick() -> void:
 	debug_t += 0.1
 	if debug_bot and debug_mode != "run":
 		var sc := get_tree().current_scene
-		if sc != null and sc.get("players") != null:
+		if sc != null and sc.get("players") is Array and not sc.players.is_empty():
 			var p: CharacterBody2D = sc.players[0]
 			print("t=%.1f x=%.2f y=%.2f floor=%s wall=%s" % [debug_t, p.position.x / 36.0, p.position.y / 36.0, p.is_on_floor(), p.sliding])
 	elif debug_bot:
@@ -723,7 +784,7 @@ func _debug_tick() -> void:
 		for cell in scene.pickups:
 			if scene.pickups[cell]["type"] == "shard" and not scene.cinematic:
 				scene.players[0].position = scene._feet(cell)
-	if (debug_kill > 0.0 or debug_bot) and int(debug_t * 10.0) % 30 == 0 and scene != null and scene.get("players") != null:
+	if (debug_kill > 0.0 or debug_bot) and int(debug_t * 10.0) % 30 == 0 and scene != null and scene.get("players") is Array and not scene.players.is_empty():
 		var b: Variant = scene.get("boss")
 		print("t=%.0f x=%d hp=%d deaths=%d done=%s cine=%s boss=%s" % [debug_t, scene.players[0].position.x / 36.0, scene.players[0].hp,
 			scene.deaths, scene.done, scene.cinematic, "-" if b == null else "%d/%d %s p%d" % [b.hp, b.max_hp, b.state, b.phase]])
@@ -733,14 +794,18 @@ func _debug_tick() -> void:
 		get_tree().quit()
 
 
-func _test_all() -> void:
+func _test_all(from: int, to: int) -> void:
 	mode = Mode.STORY
-	for lv in LEVEL_COUNT:
+	for lv in range(from, mini(to, LEVEL_COUNT)):
 		level = lv
 		get_tree().change_scene_to_file("res://level.tscn")
 		for i in 12:
 			await get_tree().process_frame
 		print("built level ", lv + 1, " ", Levels.LEVELS[lv]["name"], "  width ", get_tree().current_scene.width)
+	if to < LEVEL_COUNT:
+		print("TESTALL DONE")
+		get_tree().quit()
+		return
 	for m in [Mode.TUTORIAL, Mode.TIME_TRIAL]:
 		mode = m
 		get_tree().change_scene_to_file("res://level.tscn")

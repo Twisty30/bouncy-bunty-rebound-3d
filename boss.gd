@@ -690,19 +690,7 @@ func _later(delay: float, action: Callable) -> void:
 
 
 func _afterimage() -> void:
-	var ghost := Sprite2D.new()
-	ghost.texture = spr.texture
-	ghost.centered = false
-	ghost.offset = spr.offset
-	ghost.flip_h = spr.flip_h
-	ghost.scale = spr.scale
-	ghost.position = position
-	ghost.modulate = Color(1.2, 0.5, 1.6, 0.6)
-	ghost.z_index = 1
-	level.add_child(ghost)
-	var tw := ghost.create_tween()
-	tw.tween_property(ghost, "modulate:a", 0.0, 0.3)
-	tw.tween_callback(ghost.queue_free)
+	level.view.after_image(self, Color(1.2, 0.5, 1.6))
 
 
 # ------------------------------------------------------------------ getting hit
@@ -790,7 +778,6 @@ func powered_up() -> void:
 	phase = 2
 	max_hp = info["hp2"]
 	hp = max_hp
-	spr.modulate = Cast.CAST["REBOUND KING"]["tint"]
 	aura = Fx.play(self, "shadow_flames", Vector2(0, 6), {"scale": 1.6, "z": -1, "alpha": 0.85})
 	harmless = false
 	_go("rest")

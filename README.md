@@ -1,6 +1,9 @@
-# Bouncy Bunty REBOUND
+# Bouncy Bunty REBOUND 3D
 
-A bouncy 2D pixel-art platformer with claws, made in **Godot 4.7**, for 1 to 3 players.
+The 3D version of Bouncy Bunty REBOUND: a bouncy platformer with claws, made in **Godot 4.7**,
+for 1 to 3 players. It plays exactly like the 2D game (same levels, jumps, bosses and saves
+format), but everything you see is real 3D: furry bears, grass that bends when you walk through
+it, water, lava, weather, and a camera that moves with the action.
 
 King Bear is back. He has smashed the Rebound Crystal, the thing that keeps the world
 bouncy, and handed a shard to each of his four generals. Run, jump, dash, wall-kick and claw
@@ -13,7 +16,8 @@ through 50 levels across five worlds, beat five bosses and put the crystal back 
 - Couch co-op for up to 3 bears (two on one keyboard, one on a controller)
 - Rush Mode (endless time trial) and Bootcamp (tutorial)
 - A Bear Shop full of fur colours and hats, topped by the **DOOMSDAY** skin
-- Plays on desktop, in the browser and on touch screens
+- Three camera views and four graphics levels, changeable while you play
+- Made for desktop. Touch controls are still in the game
 
 ## Game modes
 
@@ -57,8 +61,27 @@ In single player, all three control schemes move the same bear.
 | Crouch, and ground pound in the air | S | ↓ | Stick down, d-pad down or LB |
 | Interact (levers) | E | Right Shift | Y / Triangle |
 | Pause | Esc or P | | Start |
+| Change the camera view | C | C | Press the right stick |
+| Peek around | Hold the right mouse button and drag | same | Right stick |
 
 In menus: arrows or stick to move, Enter / Space / (A) to choose, Esc / (B) to go back.
+
+### Camera and graphics
+
+Both are in **Options** and in the pause menu, and both are remembered.
+
+| Camera | What it does |
+| --- | --- |
+| **SIDE VIEW** | The classic view, from the side. Best for tricky jumps. |
+| **3D ANGLE** | Looks down the path at an angle. |
+| **CLOSE UP** | Nearer to the bear. |
+
+| Graphics | What it does |
+| --- | --- |
+| **LOW** | For weak computers: fewer plants, smaller picture that is scaled up. |
+| **MEDIUM** | Soft shading in corners, most plants. |
+| **HIGH** | Everything: reflections, light shafts, blurred background. The default. |
+| **ULTRA** | HIGH plus light that bounces off things and sharper shadows. |
 
 ### Touch controls
 
@@ -110,9 +133,17 @@ same toggle is in the pause menu.
 
 1. Install [Godot 4.7](https://godotengine.org/download) (the standard version, not .NET).
 2. Open Godot, click **Import**, and pick this folder's `project.godot`.
-3. Press **F5** to play.
+3. The first time, Godot imports the models and textures. That takes under a minute on a fast computer.
+4. Press **F5** to play.
+
+The game uses Godot's **Forward+** renderer, so it needs a graphics card with Vulkan or
+Direct3D 12.
 
 ## Exporting for the web
+
+> The 3D version has not been tried in a browser. Web exports only work with Godot's
+> **Compatibility** renderer, which lacks some of the effects used here (light shafts,
+> reflections, decals). The steps below are from the 2D game.
 
 The project has a ready-made **Web** export preset.
 
@@ -131,6 +162,30 @@ Thread support is turned off in the preset, so the game runs on itch.io and GitH
 
 ## Project layout
 
+The game still runs on the 2D rules underneath. `level.gd`, `player.gd`, `enemy.gd` and
+`boss.gd` move invisible 2D bodies (36 pixels = 1 metre in 3D), and `world3d/view.gd` watches
+them and draws the 3D world. That is why everything feels the same as before.
+
+**The 3D side**
+
+| Folder or file | What it does |
+| --- | --- |
+| `world3d/view.gd` | Shows a level in 3D: follows every bear, baddie, platform and pickup |
+| `world3d/scene3d.gd` | What the level, the menus and the story scenes share: ground, plants, torches, effects |
+| `world3d/look.gd` | The mood of each world: sun, sky, fog, ground, colours. **Start here to change how a world looks** |
+| `world3d/landscape.gd` | The scenery behind the path: hills, trees, landmarks, the castle hall |
+| `world3d/terrain.gd`, `water.gd`, `weather.gd`, `env.gd`, `post.gd` | Ground blocks, water and lava, rain and snow, light, screen effects |
+| `world3d/camera.gd` | The three camera views, shaking, zooming, peeking |
+| `world3d/stage.gd` | The film set for story scenes |
+| `world3d/diorama.gd`, `logo3d.gd`, `portrait.gd`, `icons.gd` | Menu background, 3D logo, character windows, HUD icons |
+| `actors3d/` | Bears (`bear3d.gd`) and baddies and bosses (`foe3d.gd`), and how they move |
+| `props3d/` | Coins, crates, platforms, portals (`props.gd`), and trees, flowers, castle pieces (`nature.gd`) |
+| `fx3d/` | Every effect in 3D: claws, booms, lightning, confetti |
+| `models/`, `textures3d/`, `shaders3d/` | The models, textures and shaders they use |
+| `blender/` | The Blender and Python scripts that made all models and textures. Run one again to change a model |
+
+**The game itself**
+
 | File | What it does |
 | --- | --- |
 | `game.gd` | Autoload `Game`: controls, game modes, difficulty and runs, saving, sound, hit-stop, and scene changes with pixel transitions |
@@ -148,7 +203,7 @@ Thread support is turned off in the preset, so the game runs on itch.io and GitH
 | `boss.gd` | The five bosses |
 | `hud.gd` | Hearts, gems, boss bar, VS splash, results screen, pause menu |
 | `dialog.gd`, `cast.gd` | The dialogue box, and who the characters are |
-| `backdrop.gd` | Sky, hills, clouds and weather |
+| `backdrop.gd` | The 2D sky and hills. Not used by the 3D version |
 | `touch.gd` | On-screen touch controls |
 | `ui.gd` | Shared menu buttons, panels and labels |
 | `tools/` | Scripts that made the effect sheets, extra sounds and new music |
@@ -170,6 +225,10 @@ godot --headless --path . -- --testall   (build all 50 levels, both modes and ev
 godot --path . -- --scene=shop --coins=500 --wear=golden,crown   (try the shop; saves nothing unless you buy)
 godot --path . -- --scene=story:13 --difficulty=1 --die=2   (die on 2-4 on Medium after 2 seconds)
 godot --path . -- --scene=storypage   (open the story menu)
+godot --path . -- --scene=trial --players=3   (co-op with 3 bears)
+godot --path . -- --tour=story:0@3,story:20#60/1@2,shop@2 --shot=pic   (visit places, save pic0.png, pic1.png...
+                                         and print the speed. #60 = column, /1 = camera view, @3 = seconds)
+godot --path . --disable-vsync -- --tour=story:0@4 --gfx=3   (measure the speed on ULTRA)
 ```
 
 `--difficulty` is 0 Easy, 1 Medium, 2 Hard, 3 Hardcore. A death on a harder difficulty
@@ -184,9 +243,20 @@ regenerate the extra sound effects and the newer music loops: the title, the fin
 song for each world (Dune Desert, Frost Peaks, Thunder Heights and King's Castle; Bouncy Hills
 keeps the original level song). `python tools/make_music.py desert frost` remakes just those two.
 
+### Models and textures
+
+All 3D art was made for this game by the scripts in `blender/`. To rebuild a model, run its
+script with Blender 5.2, for example:
+
+```
+blender --background --factory-startup --python blender/make_bear.py
+```
+
+The `make_*_textures.py` scripts are plain Python and need `numpy`, `scipy` and `Pillow`.
+
 ## Credits
 
-- **Art:** [Pixel Platformer](https://kenney.nl/assets/pixel-platformer) by Kenney (CC0)
+- **2D art (transitions and touch buttons, and the look the 3D models are based on):** [Pixel Platformer](https://kenney.nl/assets/pixel-platformer) by Kenney (CC0)
 - **Effects:** [pixelfx](https://github.com/patch-gg/pixelfx) (MIT)
 - **Font:** [Typeface Mario World Pixel](https://www.fontspace.com/typeface-mario-world-pixel-font-f564478) by ripoof (CC BY-NC-ND, non-commercial use only)
 - **Engine:** [Godot Engine](https://godotengine.org)

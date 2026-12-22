@@ -632,23 +632,9 @@ func _skid_dust(delta: float) -> void:
 		_dust(2, 60.0, Vector2(signf(velocity.x), -0.5), 30.0)
 
 
-## A fading copy of the current frame, left behind while dashing or pounding.
+## A fading 3D copy of the current pose, left behind while dashing or pounding.
 func _afterimage(tint: Color) -> void:
-	var ghost := Sprite2D.new()
-	ghost.texture = sprite.sprite_frames.get_frame_texture(sprite.animation, sprite.frame)
-	ghost.centered = false
-	ghost.offset = sprite.offset
-	ghost.flip_h = sprite.flip_h
-	ghost.scale = sprite.scale
-	ghost.rotation = sprite.rotation
-	ghost.material = sprite.material   # costumes draw their own art
-	ghost.position = position
-	ghost.modulate = Color(sprite.modulate * tint, 0.55)
-	ghost.z_index = 2
-	level.add_child(ghost)
-	var tw := ghost.create_tween()
-	tw.tween_property(ghost, "modulate:a", 0.0, 0.22)
-	tw.tween_callback(ghost.queue_free)
+	level.view.after_image(self, tint)
 
 
 func _shake(amount: float) -> void:

@@ -9,17 +9,16 @@ extends Node2D
 ##   ["hop", id]  ["face", id, dir]  ["show", id]  ["hide", id]  ["tint", id, color]
 ##   ["fx", name, x, y, scale]  ["sfx", name, pitch]  ["shake", amount]  ["flash", color]
 ##   ["wait", seconds]  ["music", song, pitch]  ["title", text, small text, seconds]
-## The stage is 1152 wide; x = 576 is the middle of the screen.
+## The stage is 1152 wide; x = 576 is the middle of the screen. The steps move plain 2D markers;
+## world3d/stage.gd plays them with 3D characters, scenery and a film camera.
 
 const Cast := preload("res://cast.gd")
 const Ui := preload("res://ui.gd")
 const Levels := preload("res://levels.gd")
 const DialogScript := preload("res://dialog.gd")
-const BackdropScript := preload("res://backdrop.gd")
-const TILES := preload("res://kenney_pixel-platformer/Tilemap/tilemap_packed.png")
+const StageScript := preload("res://world3d/stage.gd")
 
 const FLOOR := 468.0
-const PURPLE := Color(0.75, 0.35, 1.1)
 
 const SCENES := {
 	"intro": [
@@ -167,8 +166,7 @@ const SCENES := {
 var steps: Array = []
 var actors := {}
 var stage := Node2D.new()
-var ground: TileMapLayer
-var backdrop: Node
+var view: Node3D          # the 3D stage
 var dialog: CanvasLayer
 var ui := CanvasLayer.new()
 var flash_rect := ColorRect.new()
@@ -179,24 +177,11 @@ var leaving := false
 
 func _ready() -> void:
 	steps = SCENES.get(Game.cutscene, SCENES["intro"])
-	backdrop = BackdropScript.new()
-	backdrop.horizon = 0.36
-	add_child(backdrop)
 	add_child(stage)
-	var ts := TileSet.new()
-	ts.tile_size = Vector2i(18, 18)
-	var src := TileSetAtlasSource.new()
-	src.texture = TILES
-	src.texture_region_size = Vector2i(18, 18)
-	for y in 9:
-		for x in 20:
-			src.create_tile(Vector2i(x, y))
-	ts.add_source(src)
-	ground = TileMapLayer.new()
-	ground.tile_set = ts
-	ground.scale = Vector2(2, 2)
-	ground.collision_enabled = false
-	stage.add_child(ground)
+	stage.visible = false
+	view = StageScript.new()
+	add_child(view)
+	view.setup(self)
 	dialog = DialogScript.new()
 	add_child(dialog)
 	dialog.line_shown.connect(_on_line)
@@ -230,27 +215,12 @@ func _ready() -> void:
 	skip.offset_bottom = 48
 	skip.focus_mode = Control.FOCUS_NONE
 	ui.add_child(skip)
-	_place_stage()
 	_play()
-
-
-func _place_stage() -> void:
-	var view := get_viewport().get_visible_rect().size
-	stage.position = Vector2((view.x - 1152.0) / 2.0, view.y - 648.0) + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake_amt
 
 
 func _process(delta: float) -> void:
 	t += delta
 	shake_amt = move_toward(shake_amt, 0.0, 30.0 * delta)
-	_place_stage()
-	backdrop.scroll(t * 20.0, 252.0, delta)
-	# everybody breathes
-	for id in actors:
-		var a: Node2D = actors[id]
-		if a.has_meta("char"):
-			a.get_node("spr").scale.y = a.get_meta("px") * (1.0 + sin(t * 3.0 + a.position.x) * 0.025)
-			if a.position.y < -40.0:      # fliers bob
-				a.get_node("spr").position.y = sin(t * 4.0 + a.position.x) * 8.0
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -265,20 +235,8 @@ func _leave() -> void:
 	Game.cutscene_done()
 
 
-func _set_bg(theme: String) -> void:
-	backdrop.set_theme(theme)
-	var info: Dictionary = Levels.THEMES[theme]
-	ground.modulate = info["tint"]
-	ground.clear()
-	for x in range(-24, 60):
-		var top: int = info["top"] + 2
-		ground.set_cell(Vector2i(x, 13), 0, Vector2i(top % 20, top / 20))
-		for y in range(14, 24):
-			var fill := 122
-			ground.set_cell(Vector2i(x, y), 0, Vector2i(fill % 20, fill / 20))
-
-
 func _on_line(who: String, _index: int) -> void:
+	view.speaker = who
 	for id in actors:
 		var a: Node2D = actors[id]
 		if a.get_meta("who", "") == who:
@@ -295,11 +253,7 @@ func _hop(a: Node2D, height: float = 46.0) -> void:
 
 
 func _face(a: Node2D, dir: int) -> void:
-	if not a.has_meta("char"):
-		return
-	var spr: Sprite2D = a.get_node("spr")
-	# the bear art looks right, the Kenney characters look left
-	spr.flip_h = dir < 0 if a.get_meta("bear") else dir > 0
+	a.set_meta("dir", dir)
 
 
 func _play() -> void:
@@ -314,7 +268,7 @@ func _play() -> void:
 func _do(s: Array) -> void:
 	match s[0]:
 		"bg":
-			_set_bg(s[1])
+			view.set_theme(s[1])
 		"music":
 			if s[1] == "":
 				Game.music_player.stop()
@@ -322,21 +276,22 @@ func _do(s: Array) -> void:
 			else:
 				Game.music(s[1], s[2])
 		"add":
-			var a := Cast.actor(s[2], s[6])
+			var a := Node2D.new()
 			a.position = Vector2(s[3], FLOOR + s[4])
 			a.set_meta("char", true)
 			a.set_meta("who", s[2])
-			a.set_meta("px", float(s[6]))
-			a.set_meta("bear", Cast.CAST[s[2]].get("bear", false))
+			a.set_meta("dir", s[5])
 			stage.add_child(a)
 			actors[s[1]] = a
-			_face(a, s[5])
+			view.add_actor(a, s[2], s[6])
 		"prop":
 			var p := Fx.play(stage, s[2], Vector2(s[3], FLOOR + s[4]), {"scale": s[5], "z": 0})
 			actors[s[1]] = p
+			view.add_prop(p, s[2], s[5])
 		"say":
 			dialog.say([[s[1], s[2]]])
 			await dialog.done
+			view.speaker = ""
 		"go", "slide":
 			var a: Node2D = actors[s[1]]
 			if a.has_meta("char") and absf(s[2] - a.position.x) > 4.0:
@@ -360,6 +315,7 @@ func _do(s: Array) -> void:
 			await get_tree().create_timer(0.5).timeout
 		"hop":
 			_hop(actors[s[1]])
+			view.hop(actors[s[1]])
 			Game.sfx("jump", 1.1, 0.6)
 			await get_tree().create_timer(0.3).timeout
 		"face":
@@ -369,7 +325,7 @@ func _do(s: Array) -> void:
 		"hide":
 			actors[s[1]].visible = false
 		"tint":
-			actors[s[1]].get_node("spr").modulate = s[2]
+			view.sulk(actors[s[1]])       # the only one tinted is the beaten King
 		"fx":
 			Fx.play(stage, s[1], Vector2(s[2], FLOOR + s[3]), {"scale": s[4], "z": 3})
 		"sfx":

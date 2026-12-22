@@ -8,6 +8,7 @@ signal line_shown(who: String, index: int)
 
 const Cast := preload("res://cast.gd")
 const Ui := preload("res://ui.gd")
+const PortraitScript := preload("res://world3d/portrait.gd")
 
 const SPEED := 45.0   # letters per second
 
@@ -20,8 +21,7 @@ var esc_closes := true   # Esc / Start skips the rest of the conversation
 
 var root := Control.new()
 var panel: PanelContainer
-var face := Control.new()
-var face_actor: Node2D
+var face := PortraitScript.new()
 var name_label: Label
 var text_label: Label
 var arrow := Polygon2D.new()
@@ -86,20 +86,14 @@ func _show_line() -> void:
 	name_label.visible = who != ""
 	text_label.text = Game.fill_hints(lines[index][1])
 	text_label.visible_characters = 0
-	if face_actor != null:
-		face_actor.queue_free()
-		face_actor = null
 	face.visible = who != "" and Cast.CAST.has(who)
 	if face.visible:
-		var px := 4.5 if Cast.CAST[who].get("bear", false) else 5.0
-		face_actor = Cast.actor(who, px)
-		face_actor.position = Vector2(62, 118 if Cast.CAST[who].get("bear", false) else 122)
-		face.add_child(face_actor)
-		var spr: Node2D = face_actor.get_node("spr")
-		var tw := face_actor.create_tween()
-		face_actor.scale = Vector2(1.25, 0.75)
-		tw.tween_property(face_actor, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
-		spr.visible = true
+		face.show_who(who, "face")
+		face.base_yaw = -14.0 if Cast.CAST[who].get("bear", false) else 0.0
+		face.say(text_label.text.length() / SPEED)
+		face.pivot_offset = Vector2(62, 124)
+		face.scale = Vector2(1.18, 0.82)
+		face.create_tween().tween_property(face, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 	line_shown.emit(who, index)
 
 
@@ -135,6 +129,7 @@ func _input(event: InputEvent) -> void:
 	if shown < text_label.text.length():
 		shown = text_label.text.length()
 		text_label.visible_characters = -1
+		face.say(0.0)
 		return
 	index += 1
 	if index >= lines.size():

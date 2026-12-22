@@ -4,10 +4,11 @@ extends CanvasLayer
 
 const Cast := preload("res://cast.gd")
 const Ui := preload("res://ui.gd")
-const FxData := preload("res://fx_data.gd")
-const TILES := preload("res://kenney_pixel-platformer/Tilemap/tilemap_packed.png")
 const Powers := preload("res://powers.gd")
-const PixelArt := preload("res://pixel_art.gd")
+const PortraitScript := preload("res://world3d/portrait.gd")
+const CameraScript := preload("res://world3d/camera.gd")
+const Icons := preload("res://world3d/icons.gd")
+const GONE := Color(0.12, 0.1, 0.2, 0.75)     # a lost heart, or a gem still to find
 
 var level: Node
 var root := Control.new()
@@ -27,6 +28,7 @@ var boss_name: Label
 var boss_frac := 1.0
 var coach_panel: PanelContainer
 var coach_label: Label
+var coach_face: Control
 var pause_panel: Control
 var fx_holder := Node2D.new()     # effects drawn BEHIND the HUD text and menus
 var fx_front := Node2D.new()      # the few that belong on top (a heart breaking on the HUD)
@@ -35,11 +37,26 @@ var power_key := ""
 var message_id := 0
 
 
-func tile(idx: int) -> AtlasTexture:
-	var a := AtlasTexture.new()
-	a.atlas = TILES
-	a.region = Rect2(idx % 20 * 18, idx / 20 * 18, 18, 18)
-	return a
+## A HUD picture of a 3D model, with a soft shadow of itself so it stands out from the scenery.
+func icon(name: String, px: float) -> TextureRect:
+	var shade := TextureRect.new()
+	var top := TextureRect.new()
+	for tr: TextureRect in [shade, top]:
+		tr.texture = Icons.tex(name)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.custom_minimum_size = Vector2(px, px)
+	shade.modulate = Color(0, 0, 0.05, 0.45)
+	shade.show_behind_parent = true
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.offset_left = 2
+	shade.offset_top = 3
+	shade.offset_right = 2
+	shade.offset_bottom = 3
+	top.add_child(shade)
+	return top
 
 
 func setup(lv: Node) -> void:
@@ -76,11 +93,7 @@ func setup(lv: Node) -> void:
 			row.add_child(tag)
 		var hearts: Array = []
 		for h in level.players[i].MAX_HP:
-			var tr := TextureRect.new()
-			tr.texture = tile(44)
-			tr.custom_minimum_size = Vector2(36, 36)
-			tr.stretch_mode = TextureRect.STRETCH_SCALE
-			tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			var tr := icon("heart", 40)
 			row.add_child(tr)
 			hearts.append(tr)
 		heart_rows.append(hearts)
@@ -88,11 +101,7 @@ func setup(lv: Node) -> void:
 	var counts := HBoxContainer.new()
 	counts.add_theme_constant_override("separation", 6)
 	left.add_child(counts)
-	var coin := TextureRect.new()
-	coin.texture = tile(151)
-	coin.custom_minimum_size = Vector2(32, 32)
-	coin.stretch_mode = TextureRect.STRETCH_SCALE
-	counts.add_child(coin)
+	counts.add_child(icon("coin", 34))
 	coin_label = Ui.label("0", 20, Ui.GOLD)
 	counts.add_child(coin_label)
 	if level.uses_gems:
@@ -100,17 +109,10 @@ func setup(lv: Node) -> void:
 		gap.custom_minimum_size = Vector2(14, 0)
 		counts.add_child(gap)
 		for g in 3:
-			var icon := TextureRect.new()
-			var d: Array = FxData.DATA["gem"]
-			var a := AtlasTexture.new()
-			a.atlas = Fx.tex("gem")
-			a.region = Rect2(0, 0, d[3], d[4] - 8)
-			icon.texture = a
-			icon.custom_minimum_size = Vector2(34, 32)
-			icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			icon.modulate = Color(0.2, 0.2, 0.3, 0.8)
-			counts.add_child(icon)
-			gem_icons.append(icon)
+			var gem := icon("gem", 34)
+			gem.self_modulate = GONE
+			counts.add_child(gem)
+			gem_icons.append(gem)
 	# active power-ups: icon + seconds left
 	power_row = HBoxContainer.new()
 	power_row.add_theme_constant_override("separation", 10)
@@ -187,12 +189,9 @@ func setup(lv: Node) -> void:
 	var crow := HBoxContainer.new()
 	crow.add_theme_constant_override("separation", 14)
 	coach_panel.add_child(crow)
-	var face := Control.new()
-	face.custom_minimum_size = Vector2(64, 60)
-	crow.add_child(face)
-	var miss := Cast.actor("MISS BEAR", 2.6)
-	miss.position = Vector2(32, 62)
-	face.add_child(miss)
+	coach_face = PortraitScript.new()
+	coach_face.custom_minimum_size = Vector2(72, 72)
+	crow.add_child(coach_face)
 	coach_label = Ui.label("", 16, Ui.CREAM, 0)
 	coach_label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	coach_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -218,7 +217,7 @@ func update_hearts() -> void:
 	for i in heart_rows.size():
 		var hp: int = level.players[i].hp
 		for h in heart_rows[i].size():
-			heart_rows[i][h].texture = tile(44 if h < hp else 46)
+			heart_rows[i][h].self_modulate = Color.WHITE if h < hp else GONE
 
 
 ## A heart breaks on the HUD.
@@ -253,13 +252,7 @@ func set_powers(powers: Array) -> void:
 		for pw in powers:
 			var item := HBoxContainer.new()
 			item.add_theme_constant_override("separation", 4)
-			var holder := Control.new()
-			holder.custom_minimum_size = Vector2(26, 26)
-			var icon: Node2D = PixelArt.make(Powers.POWERS[pw[0]]["art"])
-			icon.scale = Vector2(3, 3)
-			icon.position = Vector2(1, 1)
-			holder.add_child(icon)
-			item.add_child(holder)
+			item.add_child(icon("star" if pw[0] == "star" else pw[0], 34))
 			item.add_child(Ui.label("", 16, Ui.CREAM, 6))
 			power_row.add_child(item)
 			if not was.contains(pw[0] + ","):
@@ -278,10 +271,10 @@ func set_powers(powers: Array) -> void:
 func set_gems(mask: int) -> void:
 	for g in gem_icons.size():
 		var got := (mask >> g) & 1 == 1
-		var icon: TextureRect = gem_icons[g]
-		if got and icon.modulate != Color.WHITE:
-			icon.modulate = Color.WHITE
-			Ui.pop(icon, 2.5, 0.35)
+		var gem: TextureRect = gem_icons[g]
+		if got and gem.self_modulate != Color.WHITE:
+			gem.self_modulate = Color.WHITE
+			Ui.pop(gem, 2.5, 0.35)
 
 
 func message(text: String, seconds: float) -> void:
@@ -314,6 +307,10 @@ func bars(on: bool) -> void:
 func coach(text: String) -> void:
 	coach_panel.visible = true
 	coach_label.text = text
+	if coach_face.actor == null:
+		coach_face.show_who("MISS BEAR", "face")
+		coach_face.base_yaw = -14.0
+	coach_face.say(text.length() / 40.0)
 	coach_panel.pivot_offset = coach_panel.size / 2
 	coach_panel.scale = Vector2(1.0, 0.0)
 	var tw := coach_panel.create_tween()
@@ -399,13 +396,19 @@ func versus(who: String, title: String, sub: String) -> void:
 	band2.size = Vector2(v.x, 170)
 	band2.position = Vector2(v.x, v.y / 2.0 - 85)
 	holder.add_child(band2)
-	var left := Cast.actor("BUNTY", 7.0)
-	left.position = Vector2(-200, v.y / 2.0 + 80)
+	var left := PortraitScript.new()
+	left.size = Vector2(330, 330)
+	left.position = Vector2(-400, v.y / 2.0 - 232)
 	holder.add_child(left)
-	var right := Cast.actor(who, 8.0)
-	right.position = Vector2(v.x + 240, v.y / 2.0 + 84)
-	right.get_node("spr").flip_h = Cast.CAST[who].get("bear", false)
+	left.show_who("BUNTY", "full")
+	left.base_yaw = 6.0
+	var right := PortraitScript.new()
+	right.size = Vector2(380, 380)
+	right.position = Vector2(v.x + 240, v.y / 2.0 - 268)
 	holder.add_child(right)
+	right.show_who(who, "full", -1)
+	right.base_yaw = -6.0
+	right.say(1.6)
 	var vs := Ui.label("VS", 64, Ui.GOLD, 16)
 	vs.size = Vector2(v.x, 100)
 	vs.position = Vector2(0, v.y / 2.0 - 50)
@@ -430,8 +433,8 @@ func versus(who: String, title: String, sub: String) -> void:
 	tw.tween_property(dim, "color:a", 0.55, 0.2)
 	tw.tween_property(band, "position:x", 0.0, 0.22).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
 	tw.tween_property(band2, "position:x", 0.0, 0.22).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
-	tw.tween_property(left, "position:x", v.x * 0.24, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.1)
-	tw.tween_property(right, "position:x", v.x * 0.76, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.1)
+	tw.tween_property(left, "position:x", v.x * 0.24 - 165.0, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.1)
+	tw.tween_property(right, "position:x", v.x * 0.76 - 190.0, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.1)
 	await get_tree().create_timer(0.45).timeout
 	Fx.play(fx_holder, "impact_frame", v / 2.0, {"scale": maxf(v.x / 320.0, v.y / 180.0), "alpha": 0.9, "real_time": true})
 	Fx.play(fx_holder, "crit", v / 2.0 + Vector2(0, 40), {"scale": 4.0, "real_time": true})
@@ -445,7 +448,7 @@ func versus(who: String, title: String, sub: String) -> void:
 	var out := holder.create_tween().set_parallel()
 	out.tween_property(band, "position:x", v.x, 0.2)
 	out.tween_property(band2, "position:x", -v.x, 0.2)
-	out.tween_property(left, "position:x", -300.0, 0.2)
+	out.tween_property(left, "position:x", -500.0, 0.2)
 	out.tween_property(right, "position:x", v.x + 300.0, 0.2)
 	out.tween_property(holder, "modulate:a", 0.0, 0.25)
 	await out.finished
@@ -601,7 +604,7 @@ func pause(on: bool, exit_label: String) -> void:
 	var panel := Ui.panel()
 	center.add_child(panel)
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 14)
+	col.add_theme_constant_override("separation", 9)
 	panel.add_child(col)
 	var title := Ui.label("PAUSED", 32, Ui.GOLD, 10)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -620,6 +623,16 @@ func pause(on: bool, exit_label: String) -> void:
 		holder[0].text = "TOUCH: %s" % touch_names[Game.setting("touch")])
 	holder.append(touch_btn)
 	col.add_child(touch_btn)
+	var cam_btn := []
+	cam_btn.append(Ui.button("CAMERA: %s" % CameraScript.MODES[Game.setting("cam")], func() -> void:
+		cam_btn[0].text = "CAMERA: %s" % level.view.next_camera(), 18, Vector2(340, 0)))
+	col.add_child(cam_btn[0])
+	var gfx_btn := []
+	gfx_btn.append(Ui.button("GRAPHICS: %s" % Game.GFX_NAMES[Game.setting("gfx")], func() -> void:
+		Game.set_setting("gfx", (int(Game.setting("gfx")) + 1) % Game.GFX_NAMES.size())
+		level.view.apply_quality()
+		gfx_btn[0].text = "GRAPHICS: %s" % Game.GFX_NAMES[Game.setting("gfx")], 18, Vector2(340, 0)))
+	col.add_child(gfx_btn[0])
 	col.add_child(Ui.button(exit_label, level.exit_level))
 	Ui.pop(panel, 0.7, 0.2)
 	Game.quiet_until = Time.get_ticks_msec() + 200
