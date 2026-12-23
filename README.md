@@ -140,13 +140,35 @@ same toggle is in the pause menu. Swipe anywhere else to look around; let go and
 
 ## Running the game
 
+There are three ways to play. The first two need nothing but the game itself.
+
+### 1. Download it (best graphics)
+
+Get the game from the [**latest release**](https://github.com/Twisty30/bouncy-bunty-rebound-3d/releases/latest):
+
+- **Windows:** download `BouncyBuntyREBOUND3D.exe` and run it. There is nothing to install. It needs
+  a graphics card with Vulkan or Direct3D 12. If Windows shows a blue warning, click **More info**,
+  then **Run anyway** (the game isn't signed).
+- **Android 7 or newer:** download `BouncyBuntyREBOUND3D.apk`, open it on your phone and allow
+  installing from this source. Touch controls turn on by themselves.
+
+### 2. Play in the browser (lite version)
+
+Play it at [**twisty30.itch.io/bouncybunty3d**](https://twisty30.itch.io/bouncybunty3d), no download
+needed. It is the same game with lighter graphics, so it can run on more computers. The first
+visit takes a little longer to load.
+
+### 3. Run it from the source code
+
 1. Install [Godot 4.7](https://godotengine.org/download) (the standard version, not .NET).
 2. Open Godot, click **Import**, and pick this folder's `project.godot`.
 3. The first time, Godot imports the models and textures. That takes under a minute on a fast computer.
 4. Press **F5** to play.
 
-On desktop the game uses Godot's **Forward+** renderer, so it needs a graphics card with Vulkan
-or Direct3D 12. Phones and browsers use the **Compatibility** renderer with lighter graphics.
+On desktop the game uses Godot's **Forward+** renderer. Phones and browsers use the
+**Compatibility** renderer with lighter graphics.
+
+### Window and camera
 
 **Window:** pick **WINDOWED** (the default), **BORDERLESS** or **FULLSCREEN** in Options or the
 pause menu. **F11** or **Alt+Enter** switches quickly. The picture fits any window size.
