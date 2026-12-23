@@ -1,4 +1,8 @@
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded;
+#endif
+#include "lite.gdshaderinc"
 // Gold for coins, stars and trim: warm highlights over deep amber, fine scratches, and a glint
 // that sweeps across now and then so pickups catch the eye.
 #include "prop_common.gdshaderinc"
@@ -45,4 +49,6 @@ void fragment() {
 	float t = fract(TIME * 0.33 + phase) * 7.0 - 1.2;
 	float band = smoothstep(0.13, 0.0, abs(opos.x + opos.y * 0.55 - t)) * glint;
 	EMISSION = warm * studio_gain * ao * 1.5 + (vec3(1.0, 0.85, 0.5) * band * (0.25 + studio_gain) + c * glow) + vec3(prop_flash * 0.8);
+	LITE_BUMP
+	LITE(0.00)
 }

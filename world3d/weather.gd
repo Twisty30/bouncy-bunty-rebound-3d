@@ -1,6 +1,8 @@
 extends Node3D
 ## Petals, sand, snow, rain and embers in 3D, falling in a box that follows the camera.
 
+const Lite := preload("res://world3d/lite.gd")
+
 var kind := ""
 var fx: Array = []
 
@@ -26,6 +28,9 @@ func set_kind(k: String, amount: float = 1.0) -> void:
 
 
 func _add(amount: int, life: float, vel: Vector3, spread: float, mesh: Mesh, turbulence: float, spin: float) -> void:
+	if Lite.on:
+		_add_lite(amount, vel, mesh, turbulence, spin)
+		return
 	var p := GPUParticles3D.new()
 	p.amount = maxi(amount, 8)
 	p.lifetime = life
@@ -70,6 +75,35 @@ func _add(amount: int, life: float, vel: Vector3, spread: float, mesh: Mesh, tur
 		p.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Y_TO_VELOCITY
 	add_child(p)
 	fx.append(p)
+
+
+## Godot's particle shader takes 13 seconds to compile in Chrome on Windows, so there the weather
+## is one crowd of flakes moved by shaders3d/weather.gdshader.
+func _add_lite(amount: int, vel: Vector3, mesh: Mesh, turbulence: float, spin: float) -> void:
+	var look: StandardMaterial3D = mesh.surface_get_material(0)
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders3d/weather.gdshader")
+	var c := look.albedo_color.srgb_to_linear() * (0.8 + minf(look.emission_energy_multiplier, 3.0) * 0.6)
+	mat.set_shader_parameter("color", Vector4(c.r, c.g, c.b, look.albedo_color.a))
+	mat.set_shader_parameter("vel", vel)
+	mat.set_shader_parameter("swirl", turbulence * 0.6)
+	mat.set_shader_parameter("spin", spin)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = mesh
+	mm.instance_count = maxi(amount, 8)
+	for i in mm.instance_count:
+		mm.set_instance_transform(i, Transform3D.IDENTITY)
+		mm.set_instance_custom_data(i, Color(randf(), randf(), randf(), randf()))
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = mm
+	n.material_override = mat
+	n.position = Vector3(0, 4, -5)
+	n.custom_aabb = AABB(Vector3(-40, -30, -30), Vector3(80, 60, 60))
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(n)
+	fx.append(n)
 
 
 func _mat(color: Color, glow: float) -> StandardMaterial3D:

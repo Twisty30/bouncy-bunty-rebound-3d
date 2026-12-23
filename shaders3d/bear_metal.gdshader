@@ -1,6 +1,10 @@
 // Worn metal for crowns, buckles, the iron mask and armour: fine scratches, duller patches and
 // a bit of grime, all from the object's own coordinates so nothing needs unwrapping.
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded;
+#endif
+#include "lite.gdshaderinc"
 
 uniform vec3 color : source_color = vec3(0.95, 0.70, 0.22);
 uniform float rough = 0.28;
@@ -40,4 +44,5 @@ void fragment() {
 	vec3 slope = vec3(dFdx(dents), dFdy(dents), 0.0) / max(length(fwidth(obj)), 0.0005);
 	NORMAL = normalize(NORMAL - slope * 0.0035 * wear);
 	EMISSION = color * vec3(1.0, 0.86, 0.60) * lift * (0.6 + 0.4 * NORMAL.y);
+	LITE(0.00)
 }

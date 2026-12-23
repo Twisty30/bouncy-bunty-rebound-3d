@@ -5,6 +5,8 @@ extends Node3D
 const LETTER := 0.62             # height of the top line in units
 const DEPTH := 0.26
 
+const Lite := preload("res://world3d/lite.gd")
+
 var top: Array = []              # letters of the first line [node, home, order]
 var bottom: Array = []
 var badge: Node3D
@@ -46,6 +48,7 @@ func _ready() -> void:
 	root.add_child(badge)
 	lamp.light_color = Color(1.0, 0.95, 0.85)
 	lamp.light_energy = 0.9
+	Lite.lamp(lamp)
 	lamp.omni_range = 6.0
 	lamp.position = Vector3(-1.6, 1.3, 2.2)
 	lamp.light_cull_mask = 2
@@ -65,7 +68,7 @@ func _letter(ch: String, size: float, mat: Material) -> Node3D:
 		tm.curve_step = 1.0
 		var mi := MeshInstance3D.new()
 		mi.mesh = tm
-		mi.material_override = ink if back else mat
+		mi.material_override = Lite.solid(ink if back else mat)
 		mi.layers = 2
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if back:

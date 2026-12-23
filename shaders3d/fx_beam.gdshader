@@ -8,11 +8,12 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, fog_d
 uniform sampler2D noise_tex : filter_linear, repeat_enable;
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
 
-instance uniform vec4 tube = vec4(0.5, 0.4, 5.0, 5.0);      // first radius, last radius, first height, last height
-instance uniform vec4 core = vec4(1.0, 0.97, 0.85, 1.6);    // inner colour, brightness
-instance uniform vec4 edge = vec4(1.0, 0.75, 0.25, 0.45);   // outer colour, body
-instance uniform vec4 flow = vec4(5.0, 1.2, 0.6, 1.0);      // streaks around, speed up, streak strength, flare of the top (1 = straight)
-instance uniform vec4 beat = vec4(0.12, 0.4, 0.5, 0.5);     // fade in, fade out, softness of the top, rim (0) or middle (1)
+#include "res://shaders3d/per_object.gdshaderinc"
+PER_OBJECT vec4 tube = vec4(0.5, 0.4, 5.0, 5.0);      // first radius, last radius, first height, last height
+PER_OBJECT vec4 core = vec4(1.0, 0.97, 0.85, 1.6);    // inner colour, brightness
+PER_OBJECT vec4 edge = vec4(1.0, 0.75, 0.25, 0.45);   // outer colour, body
+PER_OBJECT vec4 flow = vec4(5.0, 1.2, 0.6, 1.0);      // streaks around, speed up, streak strength, flare of the top (1 = straight)
+PER_OBJECT vec4 beat = vec4(0.12, 0.4, 0.5, 0.5);     // fade in, fade out, softness of the top, rim (0) or middle (1)
 
 void vertex() {
 	float k = clock.y > 0.0 ? clamp(clock.x / clock.y, 0.0, 1.0) : 1.0;

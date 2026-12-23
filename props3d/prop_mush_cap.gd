@@ -1,6 +1,8 @@
 extends Node3D
 ## The cap of a bouncy mushroom. bounce() makes it squash, spring up and wobble like jelly.
 
+const Lite := preload("res://world3d/lite.gd")
+
 const FOOT := -0.95       # the height where the stem holds it
 
 var art: MeshInstance3D
@@ -42,7 +44,7 @@ func _process(delta: float) -> void:
 	_t += delta
 	var s := clampf(_squash, -0.35, 0.45)
 	_pivot.scale = Vector3(1.0 + s * 0.35, 1.0 - s, 1.0 + s * 0.35)
-	art.set_instance_shader_parameter("hit", Vector2(_x, _t))
+	Lite.give(art, "hit", Vector2(_x, _t))
 	if _t > 1.6 and absf(_squash) < 0.002:
 		_squash = 0.0
 		_speed = 0.0

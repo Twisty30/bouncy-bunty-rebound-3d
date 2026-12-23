@@ -1,6 +1,8 @@
 extends Node3D
 ## A lever: the arm leans left (off, red knob) or right (on, green knob).
 
+const Lite := preload("res://world3d/lite.gd")
+
 const LEAN := 0.72
 
 var arm: Node3D
@@ -32,4 +34,4 @@ func snap(value: bool) -> void:
 
 
 func _glow(k: float) -> void:
-	knob.set_instance_shader_parameter("prop_state", k)
+	Lite.give(knob, "prop_state", k)

@@ -1,6 +1,8 @@
 extends Node3D
 ## A glowing ribbon left behind by whatever node this is a child of (dash, star power, stomps).
 
+const Lite := preload("res://world3d/lite.gd")
+
 const FxNode := preload("res://fx3d/fx_node.gd")
 const POINTS := 26
 const TIME := 0.32        # how long the ribbon remembers
@@ -32,7 +34,7 @@ func set_active(on: bool) -> void:
 func set_tint(c: Color) -> void:
 	color = c
 	if _view != null:
-		_view.set_instance_shader_parameter(&"col", FxNode._raw(c))
+		Lite.give(_view, &"col", FxNode._raw(c))
 
 
 func set_alpha(a: float) -> void:
@@ -65,7 +67,7 @@ func _process(delta: float) -> void:
 	_mesh.clear_surfaces()
 	if _path.size() < 3 or strength <= 0.0:
 		return
-	_view.set_instance_shader_parameter(&"life", Vector4(_t, strength * color.a, 0, 0))
+	Lite.give(_view, &"life", Vector4(_t, strength * color.a, 0, 0))
 	_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for i in _path.size():
 		var here: Vector3 = _path[i][0]

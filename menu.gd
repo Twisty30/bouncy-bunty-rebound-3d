@@ -338,10 +338,10 @@ func show_options() -> void:
 		Game.set_setting("shake", not Game.setting("shake"))
 		refs["shake"].text = "SCREEN SHAKE: %s" % ("ON" if Game.setting("shake") else "OFF"))
 	box.add_child(refs["shake"])
-	if not OS.has_feature("web") and not OS.has_feature("mobile"):
-		refs["full"] = _opt("FULLSCREEN: %s" % ("ON" if Game.setting("fullscreen") else "OFF"), func() -> void:
-			Game.set_setting("fullscreen", not Game.setting("fullscreen"))
-			refs["full"].text = "FULLSCREEN: %s" % ("ON" if Game.setting("fullscreen") else "OFF"))
+	if Game.has_window():
+		refs["full"] = _opt("WINDOW: %s" % Game.WINDOW_NAMES[Game.setting("window")], func() -> void:
+			Game.set_setting("window", (int(Game.setting("window")) + 1) % 3)
+			refs["full"].text = "WINDOW: %s" % Game.WINDOW_NAMES[Game.setting("window")])
 		box.add_child(refs["full"])
 	refs["gfx"] = _opt("GRAPHICS: %s" % Game.GFX_NAMES[Game.setting("gfx")], func() -> void:
 		Game.set_setting("gfx", (int(Game.setting("gfx")) + 1) % Game.GFX_NAMES.size())

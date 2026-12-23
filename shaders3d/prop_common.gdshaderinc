@@ -1,11 +1,29 @@
 // Shared by the prop shaders.
 // Vertex colour: r = random per piece, g = ambient occlusion, b = edge wear, a = tone.
 // Per object: prop_tint multiplies the colour (its alpha is unused), prop_flash mixes to white.
+#include "res://shaders3d/per_object.gdshaderinc"
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+uniform vec4 prop_tint : source_color = vec4(1.0);
+#else
 instance uniform vec4 prop_tint : source_color, instance_index(0) = vec4(1.0);
+#endif
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+uniform float prop_flash = 0.0;
+#else
 instance uniform float prop_flash : instance_index(1) = 0.0;
+#endif
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+uniform float prop_state = 1.0;   // on / off, stretch, fade: see each shader
+#else
 instance uniform float prop_state : instance_index(2) = 1.0;   // on / off, stretch, fade: see each shader
+#endif
 
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+global uniform float lite_gain;
+#define studio_gain lite_gain
+#else
 uniform float studio_gain = 0.35;   // strength of the made-up studio reflections, see Props.set_light()
+#endif
 
 // A soft photo studio seen in a mirror: bright sky, dark horizon, warm floor, a key light and a
 // strip light. Metals look like metal even under a flat sky. r = reflected ray (world), blur 0..1.

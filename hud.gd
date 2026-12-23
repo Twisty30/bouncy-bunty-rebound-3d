@@ -633,6 +633,12 @@ func pause(on: bool, exit_label: String) -> void:
 		level.view.apply_quality()
 		gfx_btn[0].text = "GRAPHICS: %s" % Game.GFX_NAMES[Game.setting("gfx")], 18, Vector2(340, 0)))
 	col.add_child(gfx_btn[0])
+	if Game.has_window():
+		var win_btn := []
+		win_btn.append(Ui.button("WINDOW: %s" % Game.WINDOW_NAMES[Game.setting("window")], func() -> void:
+			Game.set_setting("window", (int(Game.setting("window")) + 1) % 3)
+			win_btn[0].text = "WINDOW: %s" % Game.WINDOW_NAMES[Game.setting("window")], 18, Vector2(340, 0)))
+		col.add_child(win_btn[0])
 	col.add_child(Ui.button(exit_label, level.exit_level))
 	Ui.pop(panel, 0.7, 0.2)
 	Game.quiet_until = Time.get_ticks_msec() + 200

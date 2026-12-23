@@ -7,11 +7,12 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, skip_
 uniform sampler2D noise_tex : filter_linear, repeat_enable;
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
 
-instance uniform vec4 form = vec4(0.0, 0.5, 1.0, 0.0);      // 0 ball 1 star 2 halo ring 3 god rays 4 cross glint; first radius, last radius, spin
-instance uniform vec4 rays = vec4(9.0, 0.6, 0.5, 0.3);      // how many, how thin, how uneven, share of life to grow
-instance uniform vec4 core = vec4(1.0, 0.95, 0.8, 3.0);     // inner colour, brightness
-instance uniform vec4 edge = vec4(1.0, 0.45, 0.08, 0.6);    // outer colour, body (how much it covers what is behind)
-instance uniform vec4 beat = vec4(0.05, 0.6, 0.0, 0.1);     // fade in, fade out (shares of life), pulse, pull toward the camera
+#include "res://shaders3d/per_object.gdshaderinc"
+PER_OBJECT vec4 form = vec4(0.0, 0.5, 1.0, 0.0);      // 0 ball 1 star 2 halo ring 3 god rays 4 cross glint; first radius, last radius, spin
+PER_OBJECT vec4 rays = vec4(9.0, 0.6, 0.5, 0.3);      // how many, how thin, how uneven, share of life to grow
+PER_OBJECT vec4 core = vec4(1.0, 0.95, 0.8, 3.0);     // inner colour, brightness
+PER_OBJECT vec4 edge = vec4(1.0, 0.45, 0.08, 0.6);    // outer colour, body (how much it covers what is behind)
+PER_OBJECT vec4 beat = vec4(0.05, 0.6, 0.0, 0.1);     // fade in, fade out (shares of life), pulse, pull toward the camera
 
 varying flat float radius_v;
 

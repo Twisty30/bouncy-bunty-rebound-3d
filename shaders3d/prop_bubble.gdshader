@@ -1,5 +1,10 @@
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded, blend_mix, depth_draw_never, cull_back, shadows_disabled;
+#else
 render_mode blend_mix, depth_draw_never, cull_back, shadows_disabled;
+#endif
+#include "lite.gdshaderinc"
 // A soap bubble: clear in the middle, a rainbow film toward the rim, window reflections, and a
 // slow wobble. The same shader makes the shield around a bear, with a honeycomb and a pop.
 #include "prop_common.gdshaderinc"
@@ -9,7 +14,12 @@ uniform float hex_amount = 0.0;
 uniform float wobble = 0.007;
 uniform float film_amount = 0.62;
 uniform float rim_power = 2.2;
+#include "res://shaders3d/per_object.gdshaderinc"
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+uniform float pop_amount = 0.0;     // 0 whole .. 1 gone
+#else
 instance uniform float pop_amount : instance_index(3) = 0.0;     // 0 whole .. 1 gone
+#endif
 varying vec3 opos;
 
 void vertex() {
@@ -73,4 +83,5 @@ void fragment() {
 	ROUGHNESS = 0.04;
 	SPECULAR = 0.8;
 	ALPHA = a;
+	LITE(0.00)
 }

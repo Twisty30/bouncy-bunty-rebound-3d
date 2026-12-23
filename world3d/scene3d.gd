@@ -11,6 +11,7 @@ const Terrain := preload("res://world3d/terrain.gd")
 const Water := preload("res://world3d/water.gd")
 const EnvScript := preload("res://world3d/env.gd")
 const CameraScript := preload("res://world3d/camera.gd")
+const Lite := preload("res://world3d/lite.gd")
 const PostScript := preload("res://world3d/post.gd")
 const Nature := preload("res://props3d/nature.gd")
 const Props := preload("res://props3d/props.gd")
@@ -54,6 +55,11 @@ func set_theme(th: String) -> void:
 
 
 ## After changing the graphics setting.
+## Get every material ready before anybody sees it (browsers and phones only).
+func warm(extra: Array = []) -> void:
+	Lite.warm(self, rig.cam, extra)
+
+
 func apply_quality() -> void:
 	env.apply_quality()
 	rig.apply_quality()
@@ -160,6 +166,7 @@ func _torch(at: Vector3, parent: Node3D) -> void:
 	var light := OmniLight3D.new()
 	light.light_color = Color(1.0, 0.55, 0.22)
 	light.light_energy = 3.2
+	Lite.lamp(light)
 	light.omni_range = 7.5
 	light.omni_attenuation = 1.3
 	light.position = top + Vector3(0, 0.35, 0.5)

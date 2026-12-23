@@ -1,3 +1,5 @@
+<img src="logo/icon.png" width="160" alt="Bunty the bear">
+
 # Bouncy Bunty REBOUND 3D
 
 The 3D version of Bouncy Bunty REBOUND: a bouncy platformer with claws, made in **Godot 4.7**,
@@ -17,7 +19,7 @@ through 50 levels across five worlds, beat five bosses and put the crystal back 
 - Rush Mode (endless time trial) and Bootcamp (tutorial)
 - A Bear Shop full of fur colours and hats, topped by the **DOOMSDAY** skin
 - Three camera views and four graphics levels, changeable while you play
-- Made for desktop. Touch controls are still in the game
+- Runs on Windows, on Android phones (touch controls) and in the browser
 
 ## Game modes
 
@@ -62,7 +64,7 @@ In single player, all three control schemes move the same bear.
 | Interact (levers) | E | Right Shift | Y / Triangle |
 | Pause | Esc or P | | Start |
 | Change the camera view | C | C | Press the right stick |
-| Peek around | Hold the right mouse button and drag | same | Right stick |
+| Look around | Hold a mouse button and drag | same | Right stick |
 
 In menus: arrows or stick to move, Enter / Space / (A) to choose, Esc / (B) to go back.
 
@@ -88,7 +90,7 @@ Both are in **Options** and in the pause menu, and both are remembered.
 On a phone or tablet the game shows on-screen buttons: arrows and a down button on the left,
 JUMP, CLAW, DASH and USE on the right, pause in the top corner. **Options → Touch controls**
 switches between **AUTO** (on when the device has a touchscreen), **ON** and **OFF**. The
-same toggle is in the pause menu.
+same toggle is in the pause menu. Swipe anywhere else to look around; let go and the camera swings back.
 
 ## Things to know
 
@@ -136,29 +138,46 @@ same toggle is in the pause menu.
 3. The first time, Godot imports the models and textures. That takes under a minute on a fast computer.
 4. Press **F5** to play.
 
-The game uses Godot's **Forward+** renderer, so it needs a graphics card with Vulkan or
-Direct3D 12.
+On desktop the game uses Godot's **Forward+** renderer, so it needs a graphics card with Vulkan
+or Direct3D 12. Phones and browsers use the **Compatibility** renderer with lighter graphics.
 
-## Exporting for the web
+**Window:** pick **WINDOWED** (the default), **BORDERLESS** or **FULLSCREEN** in Options or the
+pause menu. **F11** or **Alt+Enter** switches quickly. The picture fits any window size.
 
-> The 3D version has not been tried in a browser. Web exports only work with Godot's
-> **Compatibility** renderer, which lacks some of the effects used here (light shafts,
-> reflections, decals). The steps below are from the 2D game.
+**Looking around:** hold a mouse button and drag, push the right stick, or swipe with a finger
+anywhere that is not a touch button. Let go and the camera swings back.
 
-The project has a ready-made **Web** export preset.
+## Exporting
 
-1. Install the export templates: **Editor → Manage Export Templates → Download and Install**.
-2. Go to **Project → Export**, choose **Web**, and click **Export Project**. The game goes into `build/web/`.
-3. A web export has to be served by a web server. Opening `index.html` by double-clicking it shows a black screen. To try it locally, use the **Remote Deploy → Run in Browser** button at the top right of the editor.
-4. To share it, zip the files in `build/web/` (with `index.html` at the top of the zip) and upload the zip to [itch.io](https://itch.io) as an HTML game.
+There are three ready-made presets in **Project > Export** (install the export templates first
+with **Editor > Manage Export Templates**).
 
-### itch.io settings
-- **Official itch.io link** The game already has its official upload on itch io by the developers: https://twisty30.itch.io/bouncybunty
+| Preset | Result | Good to know |
+| --- | --- | --- |
+| **Windows** | `build/windows/BouncyBuntyREBOUND3D.exe` | One file, nothing else needed |
+| **Android** | `build/android/BouncyBuntyREBOUND3D.apk` | Needs the Android SDK and a JDK set in the editor settings, and your own keystore for a store release |
+| **Web** | `build/web3d/` | Zip the files with `index.html` at the top. It needs a web server: double-clicking `index.html` shows a black screen |
+
+### itch.io settings (web)
 - **Kind of project:** HTML. Upload the zip and tick **This file will be played in the browser**.
 - **Viewport:** 1152 x 648 (the game stretches to fill any size), and tick **Fullscreen button**.
 - **Mobile friendly:** on, landscape. Touch controls turn on by themselves.
+- **Cover image:** `logo/itch_cover.png`.
 
-Thread support is turned off in the preset, so the game runs on itch.io and GitHub Pages without any special server settings.
+Thread support is turned off in the preset, so it runs on itch.io and GitHub Pages without any
+special server settings. The 2D game has its own page: https://twisty30.itch.io/bouncybunty
+
+### How the browser and phone version stays quick
+Browsers build every shader the moment it is first needed, and Godot's own lit shaders take
+seconds each. So on Compatibility:
+
+- Materials light themselves (`shaders3d/lite.gdshaderinc`, with the light handed over by
+  `world3d/lite.gd`). Only the ground uses Godot's sun, for its shadows.
+- Each level shows its materials once behind the transition (`Lite.warm`), so nothing stutters later.
+- Values that belong to one object go through `Lite.give()`, not `set_instance_shader_parameter()`:
+  Compatibility only has room for 16 objects there.
+- HUD icons are pictures. Run `tools/bake_icons.tscn` after changing one of those models.
+- On a slow device the graphics turn themselves down, until you pick a level in Options.
 
 ## Project layout
 
@@ -176,12 +195,14 @@ them and draws the 3D world. That is why everything feels the same as before.
 | `world3d/landscape.gd` | The scenery behind the path: hills, trees, landmarks, the castle hall |
 | `world3d/terrain.gd`, `water.gd`, `weather.gd`, `env.gd`, `post.gd` | Ground blocks, water and lava, rain and snow, light, screen effects |
 | `world3d/camera.gd` | The three camera views, shaking, zooming, peeking |
+| `world3d/lite.gd` | Light, per-object values and warm-up for browsers and phones |
 | `world3d/stage.gd` | The film set for story scenes |
 | `world3d/diorama.gd`, `logo3d.gd`, `portrait.gd`, `icons.gd` | Menu background, 3D logo, character windows, HUD icons |
 | `actors3d/` | Bears (`bear3d.gd`) and baddies and bosses (`foe3d.gd`), and how they move |
 | `props3d/` | Coins, crates, platforms, portals (`props.gd`), and trees, flowers, castle pieces (`nature.gd`) |
 | `fx3d/` | Every effect in 3D: claws, booms, lightning, confetti |
 | `models/`, `textures3d/`, `shaders3d/` | The models, textures and shaders they use |
+| `logo/` | App icon, Android icon layers, title and itch.io cover |
 | `blender/` | The Blender and Python scripts that made all models and textures. Run one again to change a model |
 
 **The game itself**

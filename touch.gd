@@ -41,7 +41,8 @@ func refresh() -> void:
 ## name -> Rect2, laid out from the corners of whatever screen we are on.
 func _buttons() -> Dictionary:
 	var v := get_viewport().get_visible_rect().size
-	return {
+	var inset := _inset(v)
+	var b := {
 		"left": Rect2(30, v.y - 160, 130, 130),
 		"right": Rect2(175, v.y - 160, 130, 130),
 		"down": Rect2(110, v.y - 275, 115, 100),
@@ -51,6 +52,26 @@ func _buttons() -> Dictionary:
 		"use": Rect2(v.x - 300, v.y - 265, 110, 95),
 		"pause": Rect2(v.x - 84, 16, 68, 60),
 	}
+	for n in b:
+		b[n].position.x += inset.x if n in MOVE else -inset.y
+	return b
+
+
+## Is this spot on one of the buttons? (Elsewhere a swipe turns the camera.)
+func owns(pos: Vector2) -> bool:
+	return visible and _button_at(pos) != ""
+
+
+## Room for a notch or rounded corners: x on the left, y on the right.
+func _inset(v: Vector2) -> Vector2:
+	if not OS.has_feature("mobile"):
+		return Vector2.ZERO
+	var safe := DisplayServer.get_display_safe_area()
+	var full := DisplayServer.screen_get_size()
+	if full.x <= 0 or safe.size.x <= 0:
+		return Vector2.ZERO
+	var k := v.x / full.x
+	return Vector2(maxf(safe.position.x * k, 0.0), maxf((full.x - safe.end.x) * k, 0.0))
 
 
 func _button_at(pos: Vector2) -> String:

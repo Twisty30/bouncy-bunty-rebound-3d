@@ -1,4 +1,8 @@
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded;
+#endif
+#include "lite.gdshaderinc"
 // Cracked stone. Tone picks between two colours; edges are chipped pale, gaps are dark.
 #include "prop_common.gdshaderinc"
 uniform sampler2D col_tex : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -29,4 +33,6 @@ void fragment() {
 	AO = min(orm.r, mix(0.35, 1.0, COLOR.g));
 	AO_LIGHT_AFFECT = 0.5;
 	EMISSION = vec3(prop_flash * 0.8);
+	LITE_BUMP
+	LITE(0.00)
 }

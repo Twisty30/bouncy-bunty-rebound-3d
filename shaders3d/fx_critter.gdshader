@@ -1,16 +1,22 @@
 shader_type spatial;
 // Butterflies, birds and bats: small meshes whose wings really flap. COLOR.a says how far out on the
 // wing a point is, COLOR.b which side; UV carries the pattern (see fx_meshes.gd).
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded, cull_disabled;
+#else
 render_mode cull_disabled;
+#endif
+#include "lite.gdshaderinc"
 
 #include "res://shaders3d/fx_common.gdshaderinc"
 
 uniform sampler2D noise_tex : filter_linear, repeat_enable;
 
-instance uniform vec4 col_a = vec4(0.12, 0.55, 1.0, 0.25);  // main colour, own light
-instance uniform vec4 col_b = vec4(0.03, 0.05, 0.16, 0.0);  // dark pattern colour, kind: 0 butterfly 1 bird 2 bat
-instance uniform vec4 col_c = vec4(1.0, 0.62, 0.15, 0.0);   // accent
-instance uniform vec4 flap = vec4(11.0, 1.1, 0.25, 0.0);    // beats (radians per second), swing, resting lift, glide (0..1)
+#include "res://shaders3d/per_object.gdshaderinc"
+PER_OBJECT vec4 col_a = vec4(0.12, 0.55, 1.0, 0.25);  // main colour, own light
+PER_OBJECT vec4 col_b = vec4(0.03, 0.05, 0.16, 0.0);  // dark pattern colour, kind: 0 butterfly 1 bird 2 bat
+PER_OBJECT vec4 col_c = vec4(1.0, 0.62, 0.15, 0.0);   // accent
+PER_OBJECT vec4 flap = vec4(11.0, 1.1, 0.25, 0.0);    // beats (radians per second), swing, resting lift, glide (0..1)
 
 varying vec2 pat;
 varying float wing;
@@ -106,4 +112,5 @@ void fragment() {
 	if (tint.a < 0.98 && grain > tint.a) {
 		discard;
 	}
+	LITE(0.00)
 }

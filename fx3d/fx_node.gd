@@ -3,6 +3,8 @@ extends Node3D
 ## Everything a layer does follows from its age, so slow motion, speed changes and rewinding all work.
 ## The recipes are in fx_book.gd, the looks in shaders3d/fx_*.gdshader, the shapes in fx_meshes.gd.
 
+const Lite := preload("res://world3d/lite.gd")
+
 signal finished
 
 const Meshes := preload("res://fx3d/fx_meshes.gd")
@@ -104,13 +106,13 @@ func advance(delta: float) -> void:
 		if node.visible != seen:
 			node.visible = seen
 		if seen:
-			node.set_instance_shader_parameter(&"clock", Vector4(age, cycles.get(node, last),
+			Lite.give(node, &"clock", Vector4(age, cycles.get(node, last),
 				gain if last <= 0.0 else 1.0, entry[3]))
 	if _dirty:
 		_dirty = false
 		var c := Vector4(tint.r, tint.g, tint.b, alpha * _fade)
 		for entry in layers:
-			entry[0].set_instance_shader_parameter(&"tint", c)
+			Lite.give(entry[0], &"tint", c)
 	if lamp != null:
 		var k: float = (t - lamp_plan[1]) / lamp_plan[2]
 		if k >= 1.0:
@@ -174,7 +176,7 @@ func layer(shader: String, mesh: String, o: Dictionary, p: Dictionary) -> MeshIn
 	m.custom_aabb = AABB(-Vector3.ONE * reach, Vector3.ONE * reach * 2.0)
 	m.visible = false
 	for key in p:
-		m.set_instance_shader_parameter(key, _raw(p[key]))
+		Lite.give(m, key, _raw(p[key]))
 	body.add_child(m)
 	var last: float = o.get("life", 0.0)
 	layers.append([m, o.get("from", 0.0), last, o.get("seed", randf())])
@@ -231,6 +233,7 @@ func light(color: Color, energy: float, radius: float, at := Vector3(0, 0.6, 1.0
 	lamp = OmniLight3D.new()
 	lamp.light_color = color
 	lamp.light_energy = 0.0
+	lamp.visible = not preload("res://world3d/lite.gd").on
 	lamp.omni_range = radius
 	lamp.omni_attenuation = 1.2
 	lamp.shadow_enabled = false

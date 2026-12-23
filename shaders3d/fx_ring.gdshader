@@ -8,10 +8,11 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, fog_d
 uniform sampler2D noise_tex : filter_linear, repeat_enable;
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
 
-instance uniform vec4 ring = vec4(0.1, 0.95, 0.35, 0.06);   // first radius, last radius (1 = mesh edge), first width, last width
-instance uniform vec4 core = vec4(1.0, 0.95, 0.85, 2.5);    // front colour, brightness
-instance uniform vec4 edge = vec4(1.0, 0.5, 0.15, 0.6);     // tail colour, body
-instance uniform vec4 look = vec4(3.0, 0.5, 0.0, 1.0);      // ease power, raggedness, needs ground under it, streak count scale
+#include "res://shaders3d/per_object.gdshaderinc"
+PER_OBJECT vec4 ring = vec4(0.1, 0.95, 0.35, 0.06);   // first radius, last radius (1 = mesh edge), first width, last width
+PER_OBJECT vec4 core = vec4(1.0, 0.95, 0.85, 2.5);    // front colour, brightness
+PER_OBJECT vec4 edge = vec4(1.0, 0.5, 0.15, 0.6);     // tail colour, body
+PER_OBJECT vec4 look = vec4(3.0, 0.5, 0.0, 1.0);      // ease power, raggedness, needs ground under it, streak count scale
 
 void fragment() {
 	float k = clamp(clock.x / clock.y, 0.0, 1.0);

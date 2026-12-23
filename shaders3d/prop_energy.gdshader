@@ -1,5 +1,10 @@
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded, blend_mix, depth_draw_always, cull_back;
+#else
 render_mode blend_mix, depth_draw_always, cull_back;
+#endif
+#include "lite.gdshaderinc"
 // The fading platforms: a slab of cold light. prop_state = fade, 1 solid .. 0 gone. On the way it
 // is eaten away by noise with a burning edge and leaves only a faint outline.
 #include "prop_common.gdshaderinc"
@@ -48,4 +53,5 @@ void fragment() {
 	vec3 st = studio(mirror_ray(VIEW, n, INV_VIEW_MATRIX), 0.05);
 	EMISSION = (c * (0.42 + 0.8 * f + vein * 0.55) + st * (0.10 + 0.5 * f) * studio_gain) * solid + mix(color, hot, 0.5) * ghost * (1.0 - solid) + hot * burn * solid * 2.2 + vec3(prop_flash);
 	ALPHA = clamp(mix(ghost, 0.80 + 0.20 * f, solid), 0.0, 1.0);
+	LITE(0.00)
 }

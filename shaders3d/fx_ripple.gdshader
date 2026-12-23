@@ -4,10 +4,13 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, skip_vertex_tr
 
 #include "res://shaders3d/fx_common.gdshaderinc"
 
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 uniform sampler2D screen_tex : hint_screen_texture, repeat_disable, filter_linear;
+#endif
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
 
-instance uniform vec4 wave = vec4(1.0, 0.03, 0.22, 0.0);    // radius, strength (share of the screen height), width
+#include "res://shaders3d/per_object.gdshaderinc"
+PER_OBJECT vec4 wave = vec4(1.0, 0.03, 0.22, 0.0);    // radius, strength (share of the screen height), width
 
 void vertex() {
 	float r = wave.x * length(MODEL_MATRIX[1].xyz);
@@ -26,6 +29,11 @@ void fragment() {
 	float bump = exp(-x * x * 4.0);
 	float slope = x * bump * 2.3;
 	float on = (1.0 - k) * (1.0 - smoothstep(0.88, 1.0, d)) * tint.a;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	// browsers can't copy the picture here, so just a soft bright ring
+	ALBEDO = vec3(1.0);
+	ALPHA = bump * on * 0.16;
+#else
 	vec2 dir = d > 0.001 ? p / d : vec2(0.0);
 	vec2 aspect = vec2(VIEWPORT_SIZE.y / VIEWPORT_SIZE.x, 1.0);
 	vec2 off = dir * slope * wave.y * on * aspect;
@@ -36,4 +44,5 @@ void fragment() {
 	c.b = textureLod(screen_tex, SCREEN_UV - off * (1.0 + split), 0.0).b;
 	ALBEDO = c * (1.0 + bump * 0.10 * on);
 	ALPHA = smoothstep(0.02, 0.2, bump * on);
+#endif
 }

@@ -3,6 +3,8 @@ extends RefCounted
 ## Times are seconds at speed 1 and follow the 2D sheets, because attacks must turn dangerous exactly
 ## when the hit zone does (see boss.gd). Lengths are units at scale 1 (36 px).
 
+const Lite := preload("res://world3d/lite.gd")
+
 const RECIPES := {
 	# hits and claws
 	"claw": "_claw", "uppercut": "_uppercut", "xslash": "_xslash", "boss_claw": "_boss_claw", "spin": "_spin",
@@ -348,7 +350,7 @@ static func _levelup(n: Node3D, _o: Dictionary) -> void:
 	_shock(n, Vector3(0, 0.04, 0), 0.0, 0.7, 1.9, Color(1, 0.97, 0.8, 2.0), _c(gold, 0.55), {"wide": 0.3})
 	for i in 2:
 		var hoop := _shock(n, Vector3(0, 0.1, 0), 0.10 + i * 0.35, 0.9, 0.95, Color(1, 0.97, 0.8, 2.0), _c(gold, 0.55), {"wide": 0.12, "thin": 0.10, "start": 0.72, "rag": 0.1, "order": 0.9})
-		hoop.set_instance_shader_parameter("look", Vector4(2.0, 0.1, 0.0, 1.0))
+		Lite.give(hoop, "look", Vector4(2.0, 0.1, 0.0, 1.0))
 		n.ticks.append(func(_n: Node3D, t: float, _d: float) -> void:
 			hoop.position.y = 0.05 + 2.3 * smoothstep(0.0, 0.9, t - 0.10 - i * 0.35))
 	_twinkles(n, {"at": Vector3(0, 0.05, 0.1), "from": 0.05, "life": 2.3, "order": 1.5}, 34, Vector4(1.0, 3.6, 0.9, 0.1), Vector4(0, 1, 0, 0.10), Vector4(0.6, 0.1, 0.45, 1), 0.17,
@@ -768,8 +770,8 @@ static func _firework(n: Node3D, _o: Dictionary) -> void:
 	# the rocket's trail hangs along its path: births are spread along a line pointing down
 	trail.rotation.z = PI / 2.0
 	trail.position = Vector3(0, -2.1, 0)
-	trail.set_instance_shader_parameter("area", Vector4(2.1, 0.02, 0.02, 3))
-	trail.set_instance_shader_parameter("extra", Vector4(0.42, 0, 0, 0))
+	Lite.give(trail, "area", Vector4(2.1, 0.02, 0.02, 3))
+	Lite.give(trail, "extra", Vector4(0.42, 0, 0, 0))
 	n.ticks.append(func(_n: Node3D, t: float, _d: float) -> void:
 		rocket.position.y = -2.1 * pow(1.0 - clampf(t / 0.42, 0.0, 1.0), 1.6))
 	var s := 0.42
@@ -1029,7 +1031,7 @@ static func _bird(n: Node3D, o: Dictionary) -> void:
 	# flap, flap, flap, glide
 	n.ticks.append(func(_n: Node3D, t: float, _d: float) -> void:
 		var g := smoothstep(0.55, 0.65, fposmod(t * 0.45 + off, 1.0)) * (1.0 - smoothstep(0.90, 1.0, fposmod(t * 0.45 + off, 1.0)))
-		m.set_instance_shader_parameter(&"flap", Vector4(15.0, 0.85, 0.18, g)))
+		Lite.give(m, &"flap", Vector4(15.0, 0.85, 0.18, g)))
 
 
 static func _bat(n: Node3D, o: Dictionary) -> void:
@@ -1063,7 +1065,7 @@ static func _wisp(n: Node3D, _o: Dictionary) -> void:
 		body.position = at
 		glow.position = at + Vector3(0, 0.05, -0.1)
 		dots.position = at + Vector3(0, 0.1, 0)
-		body.set_instance_shader_parameter(&"lean", Vector4(-vx * 0.75, 0, vx * 1.6, 0)))
+		Lite.give(body, &"lean", Vector4(-vx * 0.75, 0, vx * 1.6, 0)))
 
 
 # ------------------------------------------------------------------ gentle accents on pick-ups (the models are separate)

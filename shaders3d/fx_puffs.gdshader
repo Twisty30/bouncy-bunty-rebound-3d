@@ -2,7 +2,12 @@ shader_type spatial;
 // Smoke, dust and fireballs. Each puff is a picture of a real 3D cloud, baked with light from six
 // sides (fx3d/bake_textures.py), so the sun and every lamp shade it like a solid volume. The heat
 // channel glows from between the billows and cools down with age.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, skip_vertex_transform;
+#else
 render_mode blend_mix, depth_draw_never, cull_disabled, specular_disabled, shadows_disabled, skip_vertex_transform;
+#endif
+#include "lite.gdshaderinc"
 
 #include "res://shaders3d/fx_swarm.gdshaderinc"
 
@@ -10,10 +15,11 @@ uniform sampler2D puff_a : filter_linear, repeat_disable;
 uniform sampler2D puff_b : filter_linear, repeat_disable;
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
 
-instance uniform vec4 col_a = vec4(0.8, 0.78, 0.74, 1.0);   // young colour, opacity
-instance uniform vec4 col_b = vec4(0.6, 0.6, 0.62, 0.8);    // old colour, opacity
-instance uniform vec4 hot = vec4(1.0, 0.32, 0.05, 0.0);     // fire colour, strength
-instance uniform vec4 burn = vec4(0.5, 0.0, 1.0, 2.0);      // share of life it burns, first and last picture (0..1), swell power
+#include "res://shaders3d/per_object.gdshaderinc"
+PER_OBJECT vec4 col_a = vec4(0.8, 0.78, 0.74, 1.0);   // young colour, opacity
+PER_OBJECT vec4 col_b = vec4(0.6, 0.6, 0.62, 0.8);    // old colour, opacity
+PER_OBJECT vec4 hot = vec4(1.0, 0.32, 0.05, 0.0);     // fire colour, strength
+PER_OBJECT vec4 burn = vec4(0.5, 0.0, 1.0, 2.0);      // share of life it burns, first and last picture (0..1), swell power
 
 varying flat vec4 frame_uv;
 varying flat float frame_mix;
@@ -74,6 +80,7 @@ void fragment() {
 	EMISSION = glow;
 	ALBEDO *= 1.0 - 0.8 * smoothstep(0.2, 0.7, t) * min(hot.a, 1.0);
 	ALPHA = clamp(alpha, 0.0, 1.0);
+	LITE(0.80)
 }
 
 void light() {

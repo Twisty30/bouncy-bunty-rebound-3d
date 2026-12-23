@@ -1,10 +1,16 @@
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded, cull_back;
+#else
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
+#endif
+#include "lite.gdshaderinc"
 // Tank tread: the lugs are pushed out of a smooth belt and scrolled along it (flow.x = distance).
 
 #include "res://shaders3d/foe_common.gdshaderinc"
 
-instance uniform vec4 flow = vec4(0.0);
+#include "res://shaders3d/per_object.gdshaderinc"
+PER_OBJECT vec4 flow = vec4(0.0);
 
 uniform float links = 14.0;
 uniform float lug = 0.022;
@@ -38,4 +44,5 @@ void fragment() {
 	AO = mix(0.35, 1.0, COLOR.g) * mix(0.55, 1.0, k);
 	AO_LIGHT_AFFECT = 0.5;
 	EMISSION = hot(0.0) * heat * (1.0 - k) * 0.12 + vec3(flash * 1.6);
+	LITE(0.00)
 }

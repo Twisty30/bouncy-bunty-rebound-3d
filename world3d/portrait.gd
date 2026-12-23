@@ -10,6 +10,8 @@ const Cast := preload("res://cast.gd")
 const BearScript := preload("res://actors3d/bear3d.gd")
 const FoeScript := preload("res://actors3d/foe3d.gd")
 
+const Lite := preload("res://world3d/lite.gd")
+
 var vp := SubViewport.new()
 var pic := TextureRect.new()
 var cam := Camera3D.new()
@@ -64,6 +66,9 @@ func _ready() -> void:
 	fill.omni_range = 7.0
 	fill.position = Vector3(-2.4, 0.7, 2.2)
 	vp.add_child(fill)
+	for l: Light3D in [key, rim, fill]:
+		Lite.lamp(l)
+	pivot.position = Lite.studio
 	vp.add_child(pivot)
 	cam.fov = 26.0
 	vp.add_child(cam)
@@ -76,6 +81,7 @@ func _ready() -> void:
 	pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	add_child(pic)
 	resized.connect(_fit)
+	get_window().size_changed.connect(_fit)
 	_fit()
 	# the window is black until its first picture is ready
 	pic.modulate.a = 0.0
@@ -124,7 +130,7 @@ func aim(shot: String) -> void:
 		y = tall * (0.7 if is_bear else 0.55)
 		span = tall * (0.86 if is_bear else 1.12)
 	cam.position = Vector3(0, y + span * 0.16, span / 2.0 / tan(deg_to_rad(cam.fov / 2.0)) + 0.4)
-	cam.look_at_from_position(cam.position, Vector3(0, y, 0))
+	cam.look_at_from_position(cam.position + Lite.studio, Vector3(0, y, 0) + Lite.studio)
 
 
 ## The space a character takes up, from the ground to the top of its head.

@@ -10,6 +10,7 @@ const FoeScript := preload("res://actors3d/foe3d.gd")
 const Props := preload("res://props3d/props.gd")
 ## The title and text draw above every effect (effects use z 4-5).
 const UI_Z := 20
+const Lite := preload("res://world3d/lite.gd")
 
 ## Everybody and everything that moves. They stand in front of the camera for a moment behind the
 ## dark loading screen, so the graphics card already knows them when they walk on.
@@ -58,11 +59,11 @@ func _ready() -> void:
 	add_child(black)
 	add_child(fx_layer)
 
-	load_box.set_anchors_preset(Control.PRESET_FULL_RECT)
 	load_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	load_box.z_index = UI_Z
 	add_child(load_box)
 	var v := get_viewport_rect().size
+	resized.connect(func() -> void: load_box.position = (size - v) / 2.0)     # stays in the middle of the window
 	var title := Ui.label("LOADING", 22, Ui.CREAM, 8)
 	title.size = Vector2(v.x, 30)
 	title.position = Vector2(0, v.y / 2.0 - 10)
@@ -128,19 +129,25 @@ func _run() -> void:
 	var v := get_viewport_rect().size
 	# 1. load the models and effect sheets, with a real progress bar
 	var started := Time.get_ticks_msec()
-	var all: Array = CORE + CAST + THINGS + SHEETS
+	# on browsers and phones the levels prepare their own cast (Lite.warm), here only the effects
+	var shaders: Array = Lite.EFFECTS if Lite.on else []
+	var cast: Array = CAST if not Lite.on else []
+	var things: Array = THINGS if not Lite.on else []
+	var all: Array = CORE + cast + things + SHEETS + shaders
 	for i in all.size():
 		if i < CORE.size():
 			if ResourceLoader.exists(all[i]):
 				keep.append(load(all[i]))
-		elif i < CORE.size() + CAST.size() + THINGS.size():
-			_rehearse(all[i], i < CORE.size() + CAST.size())
+		elif i < CORE.size() + cast.size() + things.size():
+			_rehearse(all[i], i < CORE.size() + cast.size())
+		elif i >= all.size() - shaders.size():
+			Lite.show_ball(load("res://shaders3d/%s.gdshader" % all[i]), false, diorama.rig.cam)
 		else:
 			Fx.tex(all[i])
 		var k := (i + 1) / float(all.size())
 		bar_fill.size.x = 488.0 * k
 		runner.position.x = bar_fill.position.x + 488.0 * k - 60.0
-		if i % 2 == 0 or i < CORE.size():
+		if i % 2 == 0 or i < CORE.size() or Lite.on:
 			await get_tree().process_frame
 		if not is_inside_tree():
 			return
@@ -187,9 +194,12 @@ func _run() -> void:
 		Game.sfx("explosion", 1.4 + i * 0.15, 0.35)
 		await get_tree().create_timer(0.25).timeout
 
-	press_label = Ui.label("PRESS ANY BUTTON", 24, Ui.CREAM, 8)
-	press_label.size = Vector2(v.x, 40)
-	press_label.position = Vector2(0, v.y - 150)
+	press_label = Ui.label("TAP TO START" if Game.touch_on() else "PRESS ANY BUTTON", 24, Ui.CREAM, 8)
+	press_label.anchor_right = 1.0
+	press_label.anchor_top = 1.0
+	press_label.anchor_bottom = 1.0
+	press_label.offset_top = -150
+	press_label.offset_bottom = -110
 	press_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	press_label.z_index = UI_Z
 	add_child(press_label)

@@ -4,8 +4,9 @@ shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_back, shadows_disabled;
 stencil_mode read, write, compare_not_equal, 77;
 
-instance uniform vec4 ghost : source_color = vec4(0.7, 0.9, 1.6, 0.5);
-instance uniform float puff = 0.02;     // stands in for the fur's thickness
+#include "res://shaders3d/per_object.gdshaderinc"
+PER_OBJECT vec4 ghost : source_color = vec4(0.7, 0.9, 1.6, 0.5);
+PER_OBJECT float puff = 0.02;     // stands in for the fur's thickness
 
 void vertex() {
 	VERTEX += NORMAL * puff;

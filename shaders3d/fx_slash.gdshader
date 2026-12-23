@@ -7,11 +7,12 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, fog_d
 
 uniform sampler2D noise_tex : filter_linear, repeat_enable;
 
-instance uniform vec4 arc = vec4(1.0, 1.2, -1.2, 0.22);     // radius, first angle, last angle, width
-instance uniform vec4 fan = vec4(0.26, 0.10, 0.12, 0.35);   // gap between marks, their stagger along the arc, delay per mark, bulge toward the camera
-instance uniform vec4 sweep = vec4(0.28, 0.45, 0.0, 0.0);   // share of life to swing, when the tail starts to follow, flip the edge, share of marks (0 = all)
-instance uniform vec4 hot = vec4(1.0, 0.55, 0.10, 3.0);     // colour, brightness
-instance uniform vec4 edge = vec4(0.75, 0.08, 0.02, 0.8);   // dark rim colour, body
+#include "res://shaders3d/per_object.gdshaderinc"
+PER_OBJECT vec4 arc = vec4(1.0, 1.2, -1.2, 0.22);     // radius, first angle, last angle, width
+PER_OBJECT vec4 fan = vec4(0.26, 0.10, 0.12, 0.35);   // gap between marks, their stagger along the arc, delay per mark, bulge toward the camera
+PER_OBJECT vec4 sweep = vec4(0.28, 0.45, 0.0, 0.0);   // share of life to swing, when the tail starts to follow, flip the edge, share of marks (0 = all)
+PER_OBJECT vec4 hot = vec4(1.0, 0.55, 0.10, 3.0);     // colour, brightness
+PER_OBJECT vec4 edge = vec4(0.75, 0.08, 0.02, 0.8);   // dark rim colour, body
 
 varying vec3 st;        // along, across, which mark
 varying float glow_v;

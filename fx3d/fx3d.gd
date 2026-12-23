@@ -73,6 +73,9 @@ static func warm_up(parent: Node3D) -> void:
 	parent.add_child(holder)
 	for what in Meshes.names():
 		Meshes.get_mesh(what)
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		holder.queue_free()
+		return                        # there the loading screen does it, see world3d/lite.gd
 	for shader in FxNode.WANTS:
 		var meshes: Array = Book.PAIRS.get(shader, ["quad"])
 		for mesh in meshes:

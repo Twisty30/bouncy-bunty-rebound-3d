@@ -1,7 +1,12 @@
 shader_type spatial;
 // Water and lava, for rivers, pools and the sheets that pour over the front edge.
 // `flow` is the direction the surface moves in; falls use it straight down.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded, blend_mix, cull_disabled, depth_draw_opaque;
+#else
 render_mode blend_mix, cull_disabled, specular_schlick_ggx, depth_draw_opaque;
+#endif
+#include "lite.gdshaderinc"
 
 uniform vec3 shallow : source_color = vec3(0.1, 0.45, 0.55);
 uniform vec3 deep : source_color = vec3(0.01, 0.14, 0.25);
@@ -12,7 +17,9 @@ uniform vec2 flow = vec2(0.25, 0.06);
 uniform float wave = 0.05;
 uniform float clear = 0.55;          // how far you can see into it, in units
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 uniform sampler2D screen_tex : hint_screen_texture, repeat_disable, filter_linear_mipmap;
+#endif
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
 
 varying vec3 wpos;
@@ -59,10 +66,11 @@ void fragment() {
 		vec3 vn = normalize((VIEW_MATRIX * vec4(falls ? vec3(ln.x, ln.z, ln.y) : ln, 0.0)).xyz);
 		NORMAL = vn;
 		float raw = texture(depth_tex, SCREEN_UV).r;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+		raw = raw * 2.0 - 1.0;       // OpenGL counts depth from -1 to 1
+#endif
 		vec4 up = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, raw, 1.0);
 		float behind = max(VERTEX.z - up.z / up.w, 0.0);
-		vec2 bend = SCREEN_UV + vn.xy * 0.025 * clamp(behind, 0.0, 1.0);
-		vec3 under = textureLod(screen_tex, bend, 0.0).rgb;
 		float thick = 1.0 - exp(-behind / clear);
 		float fres = pow(1.0 - clamp(dot(vn, VIEW), 0.0, 1.0), 4.0);
 		vec3 body = mix(shallow, deep, smoothstep(0.1, 0.95, thick));
@@ -70,10 +78,17 @@ void fragment() {
 		float streak = falls ? smoothstep(0.54, 0.8, texture(noise_tex, vec2(p.x * 0.55, p.y * 0.12 + TIME * 0.42)).r + (1.0 - cells) * 0.12) : smoothstep(0.7, 0.86, a * 0.6 + b * 0.5) * 0.45;
 		float white = clamp(shore * 0.85 + streak, 0.0, 1.0);
 		ALBEDO = mix(body, foam, white);
-		EMISSION = under * (1.0 - thick) * (1.0 - white) * (1.0 - fres) * 0.9;
+		float see = (1.0 - thick) * (1.0 - white) * (1.0 - fres) * 0.9;
 		ROUGHNESS = mix(0.06, 0.6, white);
 		SPECULAR = 0.6;
 		METALLIC = 0.0;
 		ALPHA = falls ? 0.93 : 1.0;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+		ALPHA *= 1.0 - see;          // plain see-through: browsers can't copy the picture here
+#else
+		vec2 bend = SCREEN_UV + vn.xy * 0.025 * clamp(behind, 0.0, 1.0);
+		EMISSION = textureLod(screen_tex, bend, 0.0).rgb * see;
+#endif
 	}
+	LITE(0.00)
 }

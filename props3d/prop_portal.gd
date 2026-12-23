@@ -1,13 +1,15 @@
 extends Node3D
 ## The goal: rune stones circle the ring. set_open(0..1) fades the gate's surface.
 
+const Lite := preload("res://world3d/lite.gd")
+
 var swirl: GeometryInstance3D
 var stones: Array[Node3D] = []
 var _t := 0.0
 
 
 func set_open(a: float) -> void:
-	swirl.set_instance_shader_parameter("prop_state", clampf(a, 0.0, 1.0))
+	Lite.give(swirl, "prop_state", clampf(a, 0.0, 1.0))
 	swirl.visible = a > 0.01
 
 

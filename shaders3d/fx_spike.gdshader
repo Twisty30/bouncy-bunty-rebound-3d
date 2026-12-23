@@ -2,16 +2,22 @@ shader_type spatial;
 // Things that burst out of the floor: stone spikes, ice, thorny vines. Every spike in the mesh knows
 // its own foot (CUSTOM0) and its turn (CUSTOM1), shoots up past its height, settles, and sinks or
 // crumbles at the end.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded, cull_back;
+#else
 render_mode cull_back;
+#endif
+#include "lite.gdshaderinc"
 
 #include "res://shaders3d/fx_common.gdshaderinc"
 
 uniform sampler2D noise_tex : filter_linear, repeat_enable;
 
-instance uniform vec4 col_a = vec4(0.62, 0.42, 0.24, 0.85); // tip colour, roughness
-instance uniform vec4 col_b = vec4(0.26, 0.16, 0.10, 0.0);  // foot colour, inner light
-instance uniform vec4 rise = vec4(0.05, 0.30, 0.10, 0.30);  // first delay, spread of delays, time to shoot up, time to go away (seconds)
-instance uniform vec4 look = vec4(0.0, 0.0, 0.0, 0.0);      // 0 stone 1 ice 2 thorn; bulge before bursting; -; -
+#include "res://shaders3d/per_object.gdshaderinc"
+PER_OBJECT vec4 col_a = vec4(0.62, 0.42, 0.24, 0.85); // tip colour, roughness
+PER_OBJECT vec4 col_b = vec4(0.26, 0.16, 0.10, 0.0);  // foot colour, inner light
+PER_OBJECT vec4 rise = vec4(0.05, 0.30, 0.10, 0.30);  // first delay, spread of delays, time to shoot up, time to go away (seconds)
+PER_OBJECT vec4 look = vec4(0.0, 0.0, 0.0, 0.0);      // 0 stone 1 ice 2 thorn; bulge before bursting; -; -
 
 varying vec3 spot;
 varying float high;
@@ -80,4 +86,5 @@ void fragment() {
 	ALBEDO = clamp(c * tint.rgb, 0.0, 1.0);
 	AO = mix(0.45, 1.0, smoothstep(0.0, 0.35, high));
 	RIM = mode == 1 ? 0.5 : 0.15;
+	LITE(0.00)
 }

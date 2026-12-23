@@ -7,11 +7,12 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_back, fog_disab
 uniform sampler2D noise_tex : filter_linear, repeat_enable;
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
 
-instance uniform vec4 ball = vec4(0.3, 0.3, 0.12, 0.0);     // first radius, last radius, lumpiness, tail length along -x
-instance uniform vec4 core = vec4(1.0, 0.98, 0.9, 2.6);     // hot colour, brightness
-instance uniform vec4 edge = vec4(0.2, 0.9, 0.5, 0.95);     // rim colour, body
-instance uniform vec4 look = vec4(0.0, 1.5, 0.5, 0.0);      // 0 energy 1 black hole 2 dome; churn speed; ease; grow the noise away at the end
-instance uniform vec4 beat = vec4(0.05, 0.4, 0.0, 0.0);     // fade in, fade out
+#include "res://shaders3d/per_object.gdshaderinc"
+PER_OBJECT vec4 ball = vec4(0.3, 0.3, 0.12, 0.0);     // first radius, last radius, lumpiness, tail length along -x
+PER_OBJECT vec4 core = vec4(1.0, 0.98, 0.9, 2.6);     // hot colour, brightness
+PER_OBJECT vec4 edge = vec4(0.2, 0.9, 0.5, 0.95);     // rim colour, body
+PER_OBJECT vec4 look = vec4(0.0, 1.5, 0.5, 0.0);      // 0 energy 1 black hole 2 dome; churn speed; ease; grow the noise away at the end
+PER_OBJECT vec4 beat = vec4(0.05, 0.4, 0.0, 0.0);     // fade in, fade out
 
 varying vec3 spot;
 

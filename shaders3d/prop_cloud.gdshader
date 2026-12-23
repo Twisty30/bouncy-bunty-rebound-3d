@@ -1,4 +1,8 @@
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded;
+#endif
+#include "lite.gdshaderinc"
 // Solid storm clouds: no hard shadow side, a lit silver rim and a slow breathing motion.
 #include "prop_common.gdshaderinc"
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
@@ -42,6 +46,7 @@ void fragment() {
 	AO = mix(0.55, 1.0, COLOR.g);
 	float f = fresnel(VIEW, normalize(NORMAL), 2.5);
 	EMISSION = (c * 0.10 + light_col * f * 0.18) * studio_gain * 2.0 * prop_tint.rgb + vec3(prop_flash * 0.5);
+	LITE(0.50)
 }
 
 // wrapped light: it creeps around the puffs instead of stopping at the edge

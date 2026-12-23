@@ -1,4 +1,8 @@
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded;
+#endif
+#include "lite.gdshaderinc"
 // Sawn wood. Tone (vertex alpha) goes from the dark frame wood to the pale board wood.
 // UV2.x = 1 marks end grain, which gets growth rings instead of fibres.
 #include "prop_common.gdshaderinc"
@@ -39,4 +43,6 @@ void fragment() {
 	AO = min(orm.r, mix(0.4, 1.0, ao));
 	AO_LIGHT_AFFECT = 0.45;
 	EMISSION = vec3(prop_flash * 0.8);
+	LITE_BUMP
+	LITE(0.00)
 }

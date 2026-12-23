@@ -6,9 +6,10 @@ render_mode unshaded, blend_premul_alpha, cull_disabled, fog_disabled, shadows_d
 
 uniform sampler2D noise_tex : filter_linear, repeat_enable;
 
-instance uniform vec4 core = vec4(0.92, 0.98, 1.0, 2.2);
-instance uniform vec4 edge = vec4(0.10, 0.38, 1.0, 0.96);
-instance uniform vec4 look = vec4(22.0, 1.0, 0.0, 0.0);     // spin speed, size
+#include "res://shaders3d/per_object.gdshaderinc"
+PER_OBJECT vec4 core = vec4(0.92, 0.98, 1.0, 2.2);
+PER_OBJECT vec4 edge = vec4(0.10, 0.38, 1.0, 0.96);
+PER_OBJECT vec4 look = vec4(22.0, 1.0, 0.0, 0.0);     // spin speed, size
 
 varying vec3 spot;
 

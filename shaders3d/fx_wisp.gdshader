@@ -6,9 +6,10 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_back, fog_disab
 
 uniform sampler2D noise_tex : filter_linear, repeat_enable;
 
-instance uniform vec4 core = vec4(0.85, 1.0, 1.0, 2.0);
-instance uniform vec4 edge = vec4(0.05, 0.75, 0.85, 0.85);
-instance uniform vec4 lean = vec4(0.0, 0.0, 0.0, 0.0);      // where the tail drags to (x, y), look direction
+#include "res://shaders3d/per_object.gdshaderinc"
+PER_OBJECT vec4 core = vec4(0.85, 1.0, 1.0, 2.0);
+PER_OBJECT vec4 edge = vec4(0.05, 0.75, 0.85, 0.85);
+PER_OBJECT vec4 lean = vec4(0.0, 0.0, 0.0, 0.0);      // where the tail drags to (x, y), look direction
 
 varying vec3 spot;
 varying float tail_v;

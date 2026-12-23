@@ -6,12 +6,13 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, skip_
 
 #include "res://shaders3d/fx_common.gdshaderinc"
 
-instance uniform vec4 from = vec4(0.0, 6.0, 0.0, 0.0);      // start; w: 0 strike 1 climbing arcs 2 tendrils
-instance uniform vec4 to = vec4(0.0, 0.0, 0.0, 0.5);        // end (tendrils: x = first radius, y = last radius); wobble
-instance uniform vec4 core = vec4(0.95, 0.98, 1.0, 4.0);    // inner colour, brightness
-instance uniform vec4 edge = vec4(0.20, 0.45, 1.0, 0.5);    // glow colour, body
-instance uniform vec4 look = vec4(0.10, 14.0, 1.0, 0.5);    // half width (with glow), jumps per second, share of the strips used, branch length
-instance uniform vec4 grow = vec4(0.0, 1.0, 0.0, 0.0);      // time to reach the end, when it starts to die (share), flatten depth, smooth climb speed
+#include "res://shaders3d/per_object.gdshaderinc"
+PER_OBJECT vec4 from = vec4(0.0, 6.0, 0.0, 0.0);      // start; w: 0 strike 1 climbing arcs 2 tendrils
+PER_OBJECT vec4 to = vec4(0.0, 0.0, 0.0, 0.5);        // end (tendrils: x = first radius, y = last radius); wobble
+PER_OBJECT vec4 core = vec4(0.95, 0.98, 1.0, 4.0);    // inner colour, brightness
+PER_OBJECT vec4 edge = vec4(0.20, 0.45, 1.0, 0.5);    // glow colour, body
+PER_OBJECT vec4 look = vec4(0.10, 14.0, 1.0, 0.5);    // half width (with glow), jumps per second, share of the strips used, branch length
+PER_OBJECT vec4 grow = vec4(0.0, 1.0, 0.0, 0.0);      // time to reach the end, when it starts to die (share), flatten depth, smooth climb speed
 
 varying vec2 st;
 varying flat float on_v;

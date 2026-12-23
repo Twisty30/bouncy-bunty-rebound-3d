@@ -212,6 +212,7 @@ func portal(at: Vector2) -> void:
 	var light := OmniLight3D.new()
 	light.light_color = Color(0.55, 0.45, 1.0)
 	light.light_energy = 2.4
+	Lite.lamp(light)
 	light.omni_range = 6.0
 	light.position = Vector3(0, 1.4, 1.1)
 	goal.add_child(light)
@@ -362,6 +363,7 @@ func add_bear(p: Node2D, i: int) -> void:
 		var lamp := OmniLight3D.new()
 		lamp.light_color = look["hero_color"]
 		lamp.light_energy = look["hero"]
+		Lite.lamp(lamp)
 		lamp.omni_range = 5.5
 		lamp.omni_attenuation = 1.2
 		lamp.light_specular = 0.2
@@ -376,7 +378,8 @@ func add_bear(p: Node2D, i: int) -> void:
 
 func _update_bears() -> void:
 	var fast := 0.0
-	for b in bears:
+	for i in bears.size():
+		var b: Dictionary = bears[i]
 		var p: CharacterBody2D = b["p"]
 		var bear: Node3D = b["bear"]
 		var px := _pos(p)
@@ -408,6 +411,7 @@ func _update_bears() -> void:
 		if b["tag"] != null:
 			b["tag"].position = bear.position + Vector3(0, 1.6, 0)
 			b["tag"].visible = bear.visible
+		Lite.bear(i, bear.position if p.visible else Vector3(0, -999, 0))
 		b["blob"].position = bear.position + Vector3(0, -6.9, 0)
 		b["blob"].visible = p.visible
 		if p.shield != (b["shield"] != null):

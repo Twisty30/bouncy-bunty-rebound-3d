@@ -10,9 +10,10 @@ uniform sampler2D long_tex : filter_linear, repeat_disable;
 uniform sampler2D noise_tex : filter_linear, repeat_enable;
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
 
-instance uniform vec4 hot = vec4(1.0, 0.38, 0.06, 2.5);     // glow colour, brightness
-instance uniform vec4 dark = vec4(0.05, 0.035, 0.03, 0.75); // crack and stain colour, strength
-instance uniform vec4 look = vec4(0.0, 0.18, 0.55, 0.35);   // 0 round 1 long; share of life to spread; share it glows; share to fade
+#include "res://shaders3d/per_object.gdshaderinc"
+PER_OBJECT vec4 hot = vec4(1.0, 0.38, 0.06, 2.5);     // glow colour, brightness
+PER_OBJECT vec4 dark = vec4(0.05, 0.035, 0.03, 0.75); // crack and stain colour, strength
+PER_OBJECT vec4 look = vec4(0.0, 0.18, 0.55, 0.35);   // 0 round 1 long; share of life to spread; share it glows; share to fade
 
 void fragment() {
 	float k = clamp(clock.x / clock.y, 0.0, 1.0);

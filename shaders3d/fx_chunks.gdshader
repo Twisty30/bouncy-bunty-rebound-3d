@@ -1,15 +1,21 @@
 shader_type spatial;
 // Solid bits that fly, tumble, bounce and shrink away: rock and earth lumps, ice shards, crystal
 // splinters, water drops, confetti. Lit like everything else in the level.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded, cull_disabled, skip_vertex_transform;
+#else
 render_mode cull_disabled, skip_vertex_transform;
+#endif
+#include "lite.gdshaderinc"
 
 #include "res://shaders3d/fx_swarm.gdshaderinc"
 
 uniform sampler2D noise_tex : filter_linear, repeat_enable;
 
-instance uniform vec4 col_a = vec4(0.5, 0.36, 0.24, 0.9);   // one colour, roughness
-instance uniform vec4 col_b = vec4(0.36, 0.25, 0.17, 0.0);  // the other colour, glow
-instance uniform vec4 look = vec4(0.0, 6.0, 0.0, 0.0);      // 0 rock 1 glassy 2 confetti; spin; flutter; metal
+#include "res://shaders3d/per_object.gdshaderinc"
+PER_OBJECT vec4 col_a = vec4(0.5, 0.36, 0.24, 0.9);   // one colour, roughness
+PER_OBJECT vec4 col_b = vec4(0.36, 0.25, 0.17, 0.0);  // the other colour, glow
+PER_OBJECT vec4 look = vec4(0.0, 6.0, 0.0, 0.0);      // 0 rock 1 glassy 2 confetti; spin; flutter; metal
 
 varying vec3 col_v;
 varying vec3 spot;
@@ -63,4 +69,5 @@ void fragment() {
 	METALLIC = look.w;
 	SPECULAR = look.x > 0.5 && look.x < 1.5 ? 0.9 : 0.4;
 	EMISSION = c * col_b.a * (look.x > 0.5 ? 0.35 + rim * 1.6 : 1.0);
+	LITE(0.00)
 }

@@ -5,8 +5,9 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, fog_d
 #include "res://shaders3d/fx_common.gdshaderinc"
 
 uniform sampler2D noise_tex : filter_linear, repeat_enable;
-instance uniform vec4 col = vec4(1.0, 0.6, 0.2, 1.0);
-instance uniform vec4 life = vec4(0.0, 1.0, 0.0, 0.0);      // clock, strength
+#include "res://shaders3d/per_object.gdshaderinc"
+PER_OBJECT vec4 col = vec4(1.0, 0.6, 0.2, 1.0);
+PER_OBJECT vec4 life = vec4(0.0, 1.0, 0.0, 0.0);      // clock, strength
 
 void fragment() {
 	float u = UV.x;

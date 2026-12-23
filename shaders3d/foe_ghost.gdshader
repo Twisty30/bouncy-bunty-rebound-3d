@@ -1,11 +1,17 @@
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded, blend_mix, depth_draw_always, cull_back;
+#else
 render_mode blend_mix, depth_draw_always, cull_back, diffuse_lambert_wrap, specular_disabled;
+#endif
+#include "lite.gdshaderinc"
 // Spectral bed-sheet: bright at the rim, thin in the middle, the hem frays into wisps and
 // trails behind when the ghost moves (flow = where the tail drags to, in model space).
 
 #include "res://shaders3d/foe_common.gdshaderinc"
 
-instance uniform vec4 flow = vec4(0.0);
+#include "res://shaders3d/per_object.gdshaderinc"
+PER_OBJECT vec4 flow = vec4(0.0);
 
 uniform vec3 color : source_color = vec3(0.80, 0.92, 1.0);
 uniform vec3 deep : source_color = vec3(0.22, 0.42, 0.95);
@@ -46,4 +52,5 @@ void fragment() {
 	EMISSION = c * (0.26 + rim * 0.75 + (1.0 - UV.y) * 0.30) * (1.0 - inside * 0.6) + vec3(flash * 1.4);
 	ROUGHNESS = 0.9;
 	ALPHA = clamp(a * fray * (1.0 - inside * 0.35), 0.0, 1.0);
+	LITE(0.00)
 }

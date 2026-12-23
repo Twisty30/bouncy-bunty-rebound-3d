@@ -1,6 +1,11 @@
 shader_type spatial;
 // Glowing coals: dark crust, bright cracks, a slow breath of air going over them.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded, world_vertex_coords;
+#else
 render_mode world_vertex_coords;
+#endif
+#include "lite.gdshaderinc"
 
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;      // noise_rgba.png
 uniform vec3 hot : source_color = vec3(1.0, 0.62, 0.16);
@@ -21,4 +26,5 @@ void fragment() {
 	ALBEDO = vec3(0.035, 0.022, 0.02);
 	ROUGHNESS = 0.95;
 	EMISSION = mix(warm, hot, heat * heat) * heat * power;
+	LITE(0.00)
 }

@@ -10,6 +10,7 @@ extends RefCounted
 const LIB := "res://models/nature.glb"
 const TEX := "res://textures3d/nature/"
 const GROUND := "res://textures3d/terrain/"
+const Lite := preload("res://world3d/lite.gd")
 const FOLIAGE := preload("res://shaders3d/foliage.gdshader")
 const ICE := preload("res://shaders3d/ice_crystal.gdshader")
 const BANNER := preload("res://shaders3d/banner.gdshader")
@@ -127,7 +128,7 @@ static func _make_material(kind: String, look: Dictionary) -> Material:
 				lit.albedo_color = Color(0.5, 0.3, 0.12)
 				lit.emission = Color(1.0, 0.62, 0.24)
 				lit.emission_energy_multiplier = 2.2
-			return lit
+			return Lite.solid(lit)
 		"ice":
 			var ice := ShaderMaterial.new()
 			ice.shader = ICE

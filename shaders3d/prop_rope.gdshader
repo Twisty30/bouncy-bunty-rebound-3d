@@ -1,4 +1,8 @@
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded;
+#endif
+#include "lite.gdshaderinc"
 // Twisted hemp rope on a tube: U runs along it, V around it. Also used for ribbed rubber.
 #include "prop_common.gdshaderinc"
 uniform vec3 color : source_color = vec3(0.86, 0.66, 0.40);
@@ -16,4 +20,6 @@ void fragment() {
 	SPECULAR = 0.2;
 	AO = COLOR.g;
 	EMISSION = vec3(prop_flash * 0.8);
+	LITE_BUMP
+	LITE(0.00)
 }

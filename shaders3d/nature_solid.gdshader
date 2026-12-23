@@ -3,7 +3,12 @@ shader_type spatial;
 // for rocks and walls, straight from the world position (no seams, and every copy looks different).
 // Something soft (moss, snow, grass) may lie on the faces that look up.
 //   COLOR.rgb tint, COLOR.a how much of the top layer may lie here   UV2.x wind, UV2.y occlusion
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded, world_vertex_coords;
+#else
 render_mode world_vertex_coords;
+#endif
+#include "lite.gdshaderinc"
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -120,4 +125,6 @@ void fragment() {
 	AO = open * orm.r;
 	AO_LIGHT_AFFECT = 0.35;
 	EMISSION = emission * emission_power;
+	LITE_BUMP
+	LITE(0.00)
 }

@@ -1,14 +1,20 @@
 shader_type spatial;
 // The water crown of a splash: a thin wall of water thrown up in a ring, fingers at its rim, that
 // thins out and falls back.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
+#else
 render_mode cull_disabled, depth_draw_never, blend_mix;
+#endif
+#include "lite.gdshaderinc"
 
 #include "res://shaders3d/fx_common.gdshaderinc"
 
 uniform sampler2D noise_tex : filter_linear, repeat_enable;
 
-instance uniform vec4 crown = vec4(0.25, 0.95, 1.25, 0.6);  // first radius, last radius, height, flare
-instance uniform vec4 col_a = vec4(0.25, 0.68, 0.95, 0.75); // water colour, opacity
+#include "res://shaders3d/per_object.gdshaderinc"
+PER_OBJECT vec4 crown = vec4(0.25, 0.95, 1.25, 0.6);  // first radius, last radius, height, flare
+PER_OBJECT vec4 col_a = vec4(0.25, 0.68, 0.95, 0.75); // water colour, opacity
 
 varying float high;
 varying float around;
@@ -44,4 +50,5 @@ void fragment() {
 	ROUGHNESS = 0.08;
 	SPECULAR = 0.8;
 	ALPHA = clamp((col_a.a * (0.55 + 0.45 * rim) + foam * 0.5) * hole, 0.0, 1.0) * (1.0 - smoothstep(0.75, 1.0, k)) * tint.a;
+	LITE(0.00)
 }

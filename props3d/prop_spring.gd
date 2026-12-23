@@ -1,6 +1,8 @@
 extends Node3D
 ## A spring: a red cap on a steel coil. Rests about 0.56 high, reaches about 1.1 stretched.
 
+const Lite := preload("res://world3d/lite.gd")
+
 const FOOT := 0.10        # height where the coil starts
 const TOP := 0.425        # height of the cap's underside at rest
 
@@ -14,7 +16,7 @@ var _tw: Tween
 func set_stretch(k: float) -> void:
 	stretch = clampf(k, -0.6, 1.4)
 	var s := 1.0 + stretch * 1.66
-	coil.set_instance_shader_parameter("prop_state", s)
+	Lite.give(coil, "prop_state", s)
 	cap.position.y = FOOT + (TOP - FOOT) * s
 
 

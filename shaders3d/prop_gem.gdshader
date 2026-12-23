@@ -1,5 +1,10 @@
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded, cull_back;
+#else
 render_mode cull_back;
+#endif
+#include "lite.gdshaderinc"
 // Cut stones. The stone is a convex solid, so the shader knows all its facets as planes and
 // really follows the view ray through it: bend on the way in, bounce around, leave with a splash
 // of light in slightly different directions for red, green and blue. That gives true gem sparkle.
@@ -105,4 +110,5 @@ void fragment() {
 	SPECULAR = 0.5;
 	ROUGHNESS = 0.05;
 	EMISSION = c * (0.45 + studio_gain) * (1.0 - fr * 0.4) + studio(mirror_ray(VIEW, nv, INV_VIEW_MATRIX), 0.0) * (0.045 + 0.5 * fr) * studio_gain * 1.5 + vec3(prop_flash);
+	LITE(0.00)
 }

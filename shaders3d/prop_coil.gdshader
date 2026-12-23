@@ -1,4 +1,8 @@
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded;
+#endif
+#include "lite.gdshaderinc"
 // The coil of a spring: prop_metal, but prop_state stretches it. UV2.y is the height of the wire's
 // centre line, so only the line moves and the wire stays round. Coil from y = 0.10 up.
 #include "prop_common.gdshaderinc"
@@ -51,4 +55,6 @@ void fragment() {
 	vec3 st = studio(mirror_ray(VIEW, NORMAL, INV_VIEW_MATRIX), r);
 	vec3 f0 = mix(vec3(0.05 + 0.4 * fresnel(VIEW, NORMAL, 4.0)), c, METALLIC);
 	EMISSION = st * f0 * studio_gain * shine * ao + vec3(prop_flash * 0.8);
+	LITE_BUMP
+	LITE(0.00)
 }

@@ -8,11 +8,12 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, skip_
 uniform sampler2D noise_tex : filter_linear, repeat_enable;
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
 
-instance uniform vec4 fire = vec4(0.4, 1.2, 0.5, 1.6);      // half width, height, raggedness, speed
-instance uniform vec4 form = vec4(0.0, 0.0, 0.0, 1.0);      // 0 torch 1 jet 2 pillar; ring radius (many small tongues); dark middle; share of the sheets used
-instance uniform vec4 hot = vec4(1.0, 0.36, 0.06, 1.6);     // flame colour, brightness
-instance uniform vec4 edge = vec4(0.55, 0.06, 0.01, 0.85);  // cool outer colour, body
-instance uniform vec4 grow = vec4(0.08, 0.3, 0.0, 0.0);     // one-shots: rise time, die-down time (seconds)
+#include "res://shaders3d/per_object.gdshaderinc"
+PER_OBJECT vec4 fire = vec4(0.4, 1.2, 0.5, 1.6);      // half width, height, raggedness, speed
+PER_OBJECT vec4 form = vec4(0.0, 0.0, 0.0, 1.0);      // 0 torch 1 jet 2 pillar; ring radius (many small tongues); dark middle; share of the sheets used
+PER_OBJECT vec4 hot = vec4(1.0, 0.36, 0.06, 1.6);     // flame colour, brightness
+PER_OBJECT vec4 edge = vec4(0.55, 0.06, 0.01, 0.85);  // cool outer colour, body
+PER_OBJECT vec4 grow = vec4(0.08, 0.3, 0.0, 0.0);     // one-shots: rise time, die-down time (seconds)
 
 varying vec2 st;
 varying flat vec3 pick;

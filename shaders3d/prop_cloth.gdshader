@@ -1,5 +1,10 @@
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded, cull_disabled;
+#else
 render_mode cull_disabled;
+#endif
+#include "lite.gdshaderinc"
 // The flag: heavy woven cloth that ripples in the wind. UV.x = 0 at the pole.
 #include "prop_common.gdshaderinc"
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
@@ -50,4 +55,5 @@ void fragment() {
 	ROUGHNESS = 0.85;
 	SPECULAR = 0.25;
 	BACKLIGHT = c * 0.45;
+	LITE(0.00)
 }

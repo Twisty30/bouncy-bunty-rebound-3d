@@ -251,6 +251,7 @@ func _hall(root: Node3D, i: int, x0: float, rng: RandomNumberGenerator) -> void:
 			var glow := OmniLight3D.new()
 			glow.light_color = Color(1.0, 0.55, 0.3) if rng.randf() < 0.6 else Color(0.75, 0.45, 1.0)
 			glow.light_energy = 3.0
+			glow.visible = not preload("res://world3d/lite.gd").on
 			glow.omni_range = 9.0
 			glow.light_volumetric_fog_energy = 0.0
 			glow.position = Vector3(x + 6.0, 3.0, HALL_Z + 3.0)

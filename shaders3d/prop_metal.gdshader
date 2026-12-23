@@ -1,4 +1,8 @@
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded;
+#endif
+#include "lite.gdshaderinc"
 // Iron, steel, brass and painted metal: brushed, scratched, with paint chipped off the edges.
 #include "prop_common.gdshaderinc"
 uniform sampler2D nor_tex : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -49,4 +53,6 @@ void fragment() {
 	vec3 st = studio(mirror_ray(VIEW, NORMAL, INV_VIEW_MATRIX), r);
 	vec3 f0 = mix(vec3(0.05 + 0.4 * fresnel(VIEW, NORMAL, 4.0)), c, METALLIC);
 	EMISSION = st * f0 * studio_gain * shine * ao + vec3(prop_flash * 0.8);
+	LITE_BUMP
+	LITE(0.00)
 }

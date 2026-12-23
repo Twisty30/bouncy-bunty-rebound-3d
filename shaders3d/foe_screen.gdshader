@@ -1,5 +1,10 @@
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded, cull_back;
+#else
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
+#endif
+#include "lite.gdshaderinc"
 // A dark glass visor with glowing eyes behind it, drawn from a handful of numbers, so one
 // little panel can blink, glare, look around, go dizzy or give up.
 //   face_a = open (0..1), angry (-1 sad .. 1 furious), look x, look y
@@ -8,9 +13,10 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 
 #include "res://shaders3d/foe_common.gdshaderinc"
 
-instance uniform vec4 tint : source_color = vec4(0.35, 0.9, 1.0, 1.0);
-instance uniform vec4 face_a = vec4(1.0, 0.0, 0.0, 0.0);
-instance uniform vec4 face_b = vec4(0.0, 1.0, 0.0, 0.0);
+#include "res://shaders3d/per_object.gdshaderinc"
+PER_OBJECT vec4 tint : source_color = vec4(0.35, 0.9, 1.0, 1.0);
+PER_OBJECT vec4 face_a = vec4(1.0, 0.0, 0.0, 0.0);
+PER_OBJECT vec4 face_b = vec4(0.0, 1.0, 0.0, 0.0);
 
 uniform bool lens = false;
 uniform float aspect = 2.6;
@@ -115,4 +121,5 @@ void fragment() {
 	CLEARCOAT_ROUGHNESS = 0.04;
 	AO = mix(0.5, 1.0, COLOR.g);
 	EMISSION = light * energy * face_b.y * (1.0 + power * 0.8) * (0.4 + 0.6 * rimd) + vec3(flash * 1.6);
+	LITE(0.00)
 }

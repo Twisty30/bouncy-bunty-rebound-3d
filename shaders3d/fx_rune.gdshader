@@ -9,9 +9,10 @@ uniform sampler2D rune_tex : filter_linear, repeat_disable;
 uniform sampler2D noise_tex : filter_linear, repeat_enable;
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
 
-instance uniform vec4 core = vec4(0.95, 0.72, 1.0, 2.6);    // line colour, brightness
-instance uniform vec4 edge = vec4(0.42, 0.10, 0.95, 0.65);  // glow colour, body
-instance uniform vec4 look = vec4(0.5, 0.25, 0.35, 0.0);    // turning speed, share of life to draw, share to fade, urgent blinking
+#include "res://shaders3d/per_object.gdshaderinc"
+PER_OBJECT vec4 core = vec4(0.95, 0.72, 1.0, 2.6);    // line colour, brightness
+PER_OBJECT vec4 edge = vec4(0.42, 0.10, 0.95, 0.65);  // glow colour, body
+PER_OBJECT vec4 look = vec4(0.5, 0.25, 0.35, 0.0);    // turning speed, share of life to draw, share to fade, urgent blinking
 
 vec4 turned(vec2 p, float a) {
 	float c = cos(a), s = sin(a);

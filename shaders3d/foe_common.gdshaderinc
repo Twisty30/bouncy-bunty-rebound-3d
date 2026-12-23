@@ -1,9 +1,10 @@
 // Shared by all the baddie shaders: per-object numbers, and the wear-and-tear textures
 // projected from three sides so no model needs neat UVs.
 
-instance uniform float flash : hint_range(0.0, 1.0) = 0.0;   // hit flash, white
-instance uniform float heat : hint_range(0.0, 1.0) = 0.0;    // furious boss: red-hot lines
-instance uniform float power : hint_range(0.0, 4.0) = 0.0;   // charging / switched on
+#include "res://shaders3d/per_object.gdshaderinc"
+PER_OBJECT float flash : hint_range(0.0, 1.0) = 0.0;   // hit flash, white
+PER_OBJECT float heat : hint_range(0.0, 1.0) = 0.0;    // furious boss: red-hot lines
+PER_OBJECT float power : hint_range(0.0, 4.0) = 0.0;   // charging / switched on
 
 uniform sampler2D grunge : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_black;
 uniform sampler2D bumps : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_black;

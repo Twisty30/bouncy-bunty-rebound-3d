@@ -15,6 +15,8 @@ extends RefCounted
 ## crumble door. Bottom centre: lever spring portal torch sign_post flag spikes mush_stem.
 ## Left end, top surface at y = 0, z centred on -0.1: mush_cap plank cloudplat fader faller lift.
 
+const Lite := preload("res://world3d/lite.gd")
+
 const GLB := "res://models/props.glb"
 const TEX := "res://textures3d/props/"
 const SHADERS := "res://shaders3d/prop_"
@@ -141,12 +143,12 @@ static func mesh(name: String) -> Mesh:
 
 ## Colours a whole prop. Cheap: no materials are copied.
 static func set_tint(node: Node, color: Color) -> void:
-	_each(node, func(g: GeometryInstance3D) -> void: g.set_instance_shader_parameter("prop_tint", color))
+	_each(node, func(g: GeometryInstance3D) -> void: Lite.give(g, "prop_tint", color))
 
 
 ## 0 = normal, 1 = white hot.
 static func set_flash(node: Node, amount: float) -> void:
-	_each(node, func(g: GeometryInstance3D) -> void: g.set_instance_shader_parameter("prop_flash", amount))
+	_each(node, func(g: GeometryInstance3D) -> void: Lite.give(g, "prop_flash", amount))
 
 
 ## Makes a prop see-through: 1 = solid, 0 = gone. (Faders have their own set_fade.)
@@ -158,6 +160,8 @@ static func set_alpha(node: Node, a: float) -> void:
 ## a dark castle or a storm. Call it when the theme changes.
 static func set_light(level: float) -> void:
 	_gain = 0.35 * level
+	if Lite.on:
+		Lite._give("gain", _gain)
 	for m: ShaderMaterial in _mats.values():
 		m.set_shader_parameter("studio_gain", _gain)
 
@@ -261,7 +265,7 @@ static func _build(name: String, opts: Dictionary) -> Node3D:
 			var n := _with(BubbleScript, [])
 			n.icon = _part(n, "icon_" + kind, Vector3.ZERO)
 			n.skin = _part(n, "bubble", Vector3.ZERO)
-			n.skin.set_instance_shader_parameter("prop_tint", BUBBLE_TINT.get(kind, Color.WHITE))
+			Lite.give(n.skin, "prop_tint", BUBBLE_TINT.get(kind, Color.WHITE))
 			return n
 		"shield_bubble":
 			var n := _with(ShieldScript, [])

@@ -3,7 +3,11 @@ shader_type spatial;
 // (no UVs, so any tile layout works): the top (grass, sand, snow...) spills over the edge, the
 // side (soil) sits under it and turns to rock further down. COLOR.r = how far below the
 // surface (0 .. 1 = 4 units), COLOR.g = baked shade.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode diffuse_lambert, specular_disabled, ambient_light_disabled;      // quicker to build; sky light is added below
+#else
 render_mode diffuse_burley, specular_schlick_ggx;
+#endif
 
 uniform sampler2D top_a : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D top_n : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -24,6 +28,19 @@ uniform float tex_scale = 0.3;
 uniform float wet = 0.0;
 uniform float sparkle = 0.0;
 uniform float glow_low = 0.0;        // lava light creeping up from below
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+global uniform vec4 lite_bear_a;     // where the bears are, for the round shadow under their feet
+global uniform vec4 lite_bear_b;
+global uniform vec3 lite_lamp;
+global uniform vec3 lite_ambient;
+global uniform vec3 lite_sky_low;
+global uniform vec4 lite_bear_c;
+
+float under_bear(vec4 bear, vec3 at) {
+	float gap = bear.y - at.y;
+	return smoothstep(0.55, 0.1, distance(bear.xz, at.xz)) * step(-0.3, gap) * (1.0 - clamp(gap / 9.0, 0.0, 0.7));
+}
+#endif
 uniform bool hills = false;          // landscape mode: top or side by slope
 
 varying vec3 wpos;
@@ -41,7 +58,11 @@ Layer pick(sampler2D a, sampler2D n, sampler2D o, vec2 uv, vec2 dx, vec2 dy, vec
 	l.alb = textureGrad(a, uv, dx, dy).rgb;
 	vec2 t = textureGrad(n, uv, dx, dy).xy * 2.0 - 1.0;
 	l.nrm = normalize(base + uax * t.x + vax * t.y);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	l.orm = vec3(1.0, 0.85, 0.5);     // three pictures less to look up
+#else
 	l.orm = textureGrad(o, uv, dx, dy).rgb;
+#endif
 	return l;
 }
 
@@ -105,6 +126,18 @@ void fragment() {
 	AO = orm.r * mix(0.6, 1.0, shade);
 	AO_LIGHT_AFFECT = 0.35;
 	NORMAL = normalize((VIEW_MATRIX * vec4(nrm, 0.0)).xyz);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	if (!hills && n.y > 0.5) {
+		ALBEDO *= 1.0 - 0.6 * max(under_bear(lite_bear_a, wpos), max(under_bear(lite_bear_b, wpos), under_bear(lite_bear_c, wpos)));
+	}
+#endif
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	EMISSION += ALBEDO * lite_ambient * (0.75 + 0.25 * nrm.y) * AO;
+	EMISSION += lite_sky_low * wet * 0.35 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0) * (0.4 + macro);
+	vec3 to_lamp = lite_bear_a.xyz + vec3(0.0, 2.2, 2.4) - wpos;
+	float lit = clamp(1.0 - dot(to_lamp, to_lamp) / 30.0, 0.0, 1.0);
+	EMISSION += ALBEDO * lite_lamp * lit * lit * clamp(dot(nrm, normalize(to_lamp)), 0.0, 1.0);
+#endif
 	if (sparkle > 0.0) {
 		// snow crystals catch the light as the camera moves
 		float g = texture(noise_tex, uv * 9.0 + VIEW.xy * 0.35).a * texture(noise_tex, uv * 13.0 - VIEW.yx * 0.3).a;

@@ -1,9 +1,18 @@
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded;
+#endif
+#include "lite.gdshaderinc"
 // Toadstool skin: waxy and glossy, lit softly from inside. kind 0 = red cap, 1 = white spots,
 // 2 = gills, 3 = stem. The jelly wobble of the cap is done here: `prop_state` is its strength and
 // `hit` where it was hit (x along the cap) and how long ago.
 #include "prop_common.gdshaderinc"
+#include "res://shaders3d/per_object.gdshaderinc"
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+uniform vec2 hit = vec2(0.0, 9.0);
+#else
 instance uniform vec2 hit : instance_index(3) = vec2(0.0, 9.0);
+#endif
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D orm_tex : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec3 color : source_color = vec3(0.80, 0.045, 0.03);
@@ -58,4 +67,5 @@ void fragment() {
 	AO = mix(0.4, 1.0, COLOR.g);
 	vec3 st = studio(mirror_ray(VIEW, n, INV_VIEW_MATRIX), 0.25);
 	EMISSION = glow_color * c * (0.7 + 0.9 * f) * mix(0.4, 1.0, COLOR.g) * glow * prop_tint.rgb + st * (0.03 + 0.35 * fresnel(VIEW, n, 4.0)) * gloss * studio_gain * 1.3 + vec3(prop_flash * 0.8);
+	LITE(0.00)
 }

@@ -7,6 +7,7 @@ extends Node3D
 ## (one position and one rotation per joint) is mixed from the poses of everything he is doing
 ## right now, so nothing ever pops, and springs on the ears, tail and head do the rest.
 
+const Lite := preload("res://world3d/lite.gd")
 const Data := preload("res://actors3d/bear_data.gd")
 const BEAR := preload("res://models/bear.glb")
 const HATS := preload("res://models/hats.glb")
@@ -164,7 +165,7 @@ func setup(who: String, skin_id := "classic", hat_id := "none", layers := 24) ->
 		_wear("king_collar", "body")
 		_wear("king_cape", "body")
 		# the cape lies on his back
-		_joint["body"].get_node("fur").set_instance_shader_parameter("press", Vector4(0, 0.10, -0.30, 0.30))
+		Lite.give(_joint["body"].get_node("fur"), "press", Vector4(0, 0.10, -0.30, 0.30), true)
 	if _info().has("glow"):
 		_add_aura(_info()["glow"], 0.45, null)
 	dress(skin_id, hat_id)
@@ -189,11 +190,11 @@ func dress(skin_id: String, hat_id: String) -> void:
 		_skin = skin_id
 		var s: Dictionary = Data.SKINS[skin_id]
 		for m: ShaderMaterial in [_fur, _skin_mat]:
-			m.set_shader_parameter("hue", s.get("hue", 0.0))
-			m.set_shader_parameter("sat", float(s.get("sat", 1.0)) * float(_info().get("sat", 1.0)))
-			m.set_shader_parameter("val", s.get("val", 1.0))
-			m.set_shader_parameter("rainbow", s.get("rainbow", 0.0))
-		_fur.set_shader_parameter("shine", s.get("shine", 0.0))
+			Lite.put(m, "hue", s.get("hue", 0.0))
+			Lite.put(m, "sat", float(s.get("sat", 1.0)) * float(_info().get("sat", 1.0)))
+			Lite.put(m, "val", s.get("val", 1.0))
+			Lite.put(m, "rainbow", s.get("rainbow", 0.0))
+		Lite.put(_fur, "shine", s.get("shine", 0.0))
 		_put_costume(s.get("costume", false))
 	_put_hat(hat_id)
 
@@ -225,7 +226,7 @@ func _put_hat(hat_id: String) -> void:
 	_hat_bob = h.get("bob", 0.0)
 	var fur := _joint["head"].get_node_or_null("fur") as MultiMeshInstance3D
 	if fur != null:
-		fur.set_instance_shader_parameter("press", h.get("press", Vector4.ZERO))
+		Lite.give(fur, "press", h.get("press", Vector4.ZERO), true)
 	if not h.has("node"):
 		return
 	_hat_node = _wear(h["node"], "head")
@@ -406,31 +407,31 @@ static func _plain(from: Material) -> Material:
 			m.roughness = 0.55
 		"void":
 			m.roughness = 0.9
-	_mats[n] = m
-	return m
+	_mats[n] = Lite.solid(m)
+	return _mats[n]
 
 
 func _make_materials() -> void:
 	_fur = ShaderMaterial.new()
 	_fur.shader = FUR
-	_fur.set_shader_parameter("strands", _maps[0])
-	_fur.set_shader_parameter("tufts", _maps[1])
+	Lite.put(_fur, "strands", _maps[0])
+	Lite.put(_fur, "tufts", _maps[1])
 	_skin_mat = ShaderMaterial.new()
 	_skin_mat.shader = SKIN
 	if _info().get("king", false):
 		_white = ShaderMaterial.new()
 		_white.shader = FUR
-		_white.set_shader_parameter("strands", _maps[0])
-		_white.set_shader_parameter("tufts", _maps[1])
+		Lite.put(_white, "strands", _maps[0])
+		Lite.put(_white, "tufts", _maps[1])
 	_eye = ShaderMaterial.new()
 	_eye.shader = EYE
 	_eye.set_shader_parameter("iris", _info().get("iris", Color(0.42, 0.17, 0.06)))
 	if _info().has("glow"):
 		var g: Color = _info()["glow"]
-		_fur.set_shader_parameter("glow_color", g)
-		_fur.set_shader_parameter("glow", 0.55)
-		_fur.set_shader_parameter("rim_color", g.lightened(0.2))
-		_fur.set_shader_parameter("rim_power", 1.2)
+		Lite.put(_fur, "glow_color", g)
+		Lite.put(_fur, "glow", 0.55)
+		Lite.put(_fur, "rim_color", g.lightened(0.2))
+		Lite.put(_fur, "rim_power", 1.2)
 		_eye.set_shader_parameter("glow_color", g)
 		_eye.set_shader_parameter("glow", 1.0)
 
@@ -486,7 +487,7 @@ func _add_fur(n: Node3D, use: String, mesh: Mesh, hair: ShaderMaterial, skin: Sh
 	fur.multimesh = mm
 	fur.material_override = hair
 	fur.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	fur.set_instance_shader_parameter("groom_from", GROOM.get(use, Vector3(0, 0.1, 0)))
+	Lite.give(fur, "groom_from", GROOM.get(use, Vector3(0, 0.1, 0)), true)
 	n.add_child(fur)
 	_shells.append(fur)
 	_shown_layers = 0
@@ -496,7 +497,7 @@ func _apply_layers(n: int) -> void:
 	_shown_layers = n
 	for f: MultiMeshInstance3D in _shells:
 		f.multimesh.visible_instance_count = n
-		f.set_instance_shader_parameter("layers", float(n))
+		Lite.give(f, "layers", float(n), true)
 
 
 ## Only as many layers as this size on screen needs: a dozen in play, more in a close-up.
@@ -557,7 +558,7 @@ func snapshot(color: Color, alpha: float) -> Node3D:
 		mi.material_override = _mats["ghost"]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.transform = _to_me(_joint[part])
-		mi.set_instance_shader_parameter("puff", 0.0 if dressed else 0.03)
+		Lite.give(mi, "puff", 0.0 if dressed else 0.03)
 		g.add_child(mi)
 	g.color = color
 	g.set_alpha(alpha)
@@ -579,7 +580,7 @@ class Ghost extends Node3D:
 
 	func set_alpha(a: float) -> void:
 		for c in get_children():
-			(c as MeshInstance3D).set_instance_shader_parameter("ghost", Color(color.r, color.g, color.b, a))
+			Lite.give((c as MeshInstance3D), "ghost", Color(color.r, color.g, color.b, a))
 
 
 # ------------------------------------------------------------------ every frame
@@ -1200,21 +1201,21 @@ func _dress_up(dt: float) -> void:
 	# the fur streams behind him; a breath of wind when he stands
 	var wind := Vector3(sin(_t * 1.3) * 0.10 + sin(_t * 3.7) * 0.05, 0, sin(_t * 0.9 + 1.0) * 0.05)
 	var sway := _bounce_to("sway", (-_vel * 0.15).limit_length(1.5) + wind, 120.0, 11.0, dt)
-	_fur.set_shader_parameter("sway", sway)
+	Lite.put(_fur, "sway", sway)
 	if _white != null:
-		_white.set_shader_parameter("sway", sway)
-		_white.set_shader_parameter("flash", 1.0 if flash else 0.0)
+		Lite.put(_white, "sway", sway)
+		Lite.put(_white, "flash", 1.0 if flash else 0.0)
 	for m: ShaderMaterial in _hang:
-		m.set_shader_parameter("sway", sway)
+		Lite.put(m, "sway", sway)
 	if _hat_node != null and _hat_bob > 0.0:
 		_hat_node.position.y = float(_hat_node.get_meta("y", 0.0)) + sin(_t * 2.4) * 0.018
 		_hat_node.rotation = Vector3(sin(_t * 1.7) * 0.05, 0, sin(_t * 1.3) * 0.06)
 	var t := tint * (_info().get("tint", Color.WHITE) as Color)
 	var white := 1.0 if flash else 0.0
 	for m: ShaderMaterial in [_fur, _skin_mat]:
-		m.set_shader_parameter("tint", Vector3(t.r, t.g, t.b))
-		m.set_shader_parameter("flash", white)
-		m.set_shader_parameter("star", _w["star"])
+		Lite.put(m, "tint", Vector3(t.r, t.g, t.b))
+		Lite.put(m, "flash", white)
+		Lite.put(m, "star", _w["star"])
 	_eye.set_shader_parameter("flash", white)
 	if flash != _was_flash:
 		_was_flash = flash

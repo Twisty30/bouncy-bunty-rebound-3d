@@ -1,5 +1,10 @@
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded, blend_mix, depth_draw_never, cull_back;
+#else
 render_mode blend_mix, depth_draw_never, cull_back, specular_schlick_ggx;
+#endif
+#include "lite.gdshaderinc"
 // Clear bubble: almost invisible in the middle, bright at the rim, with a crisp window glint.
 
 #include "res://shaders3d/foe_common.gdshaderinc"
@@ -29,4 +34,5 @@ void fragment() {
 	METALLIC = 0.0;
 	EMISSION = color * ring * 0.28 + vec3(1.0) * (glint * 0.55 + glint2 * 0.35) + color * power * glow * (0.3 + ring) + vec3(flash);
 	ALPHA = clamp(clear + ring * edge + glint * 0.75 + glint2 * 0.4 + g.r * 0.10 + flash * 0.6, 0.0, 1.0);
+	LITE(0.00)
 }

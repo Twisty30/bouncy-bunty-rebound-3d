@@ -1,5 +1,10 @@
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+#else
 render_mode blend_mix, depth_draw_never, cull_disabled, diffuse_lambert_wrap, specular_disabled, shadows_disabled;
+#endif
+#include "lite.gdshaderinc"
 // Puffs of steam, smoke or cold mist from the bosses' pipes: a soft ball that frays as it ages.
 
 uniform vec3 color : source_color = vec3(0.9, 0.93, 0.97);
@@ -32,4 +37,5 @@ void fragment() {
 	NORMAL = normalize(vec3(p.x, -p.y, 0.9));
 	ROUGHNESS = 1.0;
 	ALPHA = a * strength * COLOR.a;
+	LITE(0.00)
 }

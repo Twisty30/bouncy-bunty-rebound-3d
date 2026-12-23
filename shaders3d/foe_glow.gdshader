@@ -1,5 +1,10 @@
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded, cull_back;
+#else
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
+#endif
+#include "lite.gdshaderinc"
 // Lamps, heated rings and glowing tips: dull when off, bright with `power`.
 
 #include "res://shaders3d/foe_common.gdshaderinc"
@@ -26,4 +31,5 @@ void fragment() {
 	SPECULAR = 0.6;
 	CLEARCOAT = 0.6;
 	EMISSION = mix(col, vec3(1.0), 0.12 * f * min(k, 1.0)) * k * energy * (0.45 + 0.55 * f) + vec3(flash * 1.6);
+	LITE(0.00)
 }

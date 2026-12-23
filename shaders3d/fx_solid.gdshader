@@ -1,13 +1,19 @@
 shader_type spatial;
 // Shiny enamel for solid pop-up shapes: the "!" mark, dizzy stars, the POW burst, LEVEL UP letters.
 // The back shell (vertex colour black) makes the dark outline.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded, cull_disabled;
+#else
 render_mode cull_disabled;
+#endif
+#include "lite.gdshaderinc"
 
 #include "res://shaders3d/fx_common.gdshaderinc"
 
-instance uniform vec4 col_a = vec4(1.0, 0.78, 0.12, 0.45);  // top colour, own light
-instance uniform vec4 col_b = vec4(1.0, 0.45, 0.04, 0.22);  // bottom colour, roughness
-instance uniform vec4 span = vec4(-0.5, 0.5, 0.0, 0.0);     // from and to height of the colour blend; radial instead; metal
+#include "res://shaders3d/per_object.gdshaderinc"
+PER_OBJECT vec4 col_a = vec4(1.0, 0.78, 0.12, 0.45);  // top colour, own light
+PER_OBJECT vec4 col_b = vec4(1.0, 0.45, 0.04, 0.22);  // bottom colour, roughness
+PER_OBJECT vec4 span = vec4(-0.5, 0.5, 0.0, 0.0);     // from and to height of the colour blend; radial instead; metal
 
 varying vec3 spot;
 
@@ -32,4 +38,5 @@ void fragment() {
 	ROUGHNESS = col_b.a;
 	METALLIC = span.w * (1.0 - dark);
 	SPECULAR = 0.6;
+	LITE(0.00)
 }

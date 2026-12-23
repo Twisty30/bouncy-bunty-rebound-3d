@@ -6,6 +6,7 @@ const Look := preload("res://world3d/look.gd")
 const LandscapeScript := preload("res://world3d/landscape.gd")
 const WeatherScript := preload("res://world3d/weather.gd")
 const Levels := preload("res://levels.gd")
+const Lite := preload("res://world3d/lite.gd")
 
 var theme := ""
 var world := WorldEnvironment.new()
@@ -84,6 +85,7 @@ func set_theme(th: String) -> void:
 	sun.rotation_degrees = look["sun_dir"]
 	rim.light_color = look["rim"]
 	rim.light_energy = look["rim_energy"]
+	Lite.set_look(look, sun, rim)
 	env.ambient_light_color = look["ambient"]
 	env.ambient_light_energy = look["ambient_energy"]
 	env.fog_light_color = look["fog"]
@@ -94,9 +96,12 @@ func set_theme(th: String) -> void:
 	env.volumetric_fog_ambient_inject = 0.0
 	env.volumetric_fog_length = 70.0
 	env.volumetric_fog_sky_affect = 0.0
-	env.tonemap_exposure = look["exposure"]
+	env.tonemap_exposure = look["exposure"] * (0.8 if Lite.on else 1.0)
 	env.adjustment_saturation = look["saturation"]
-	env.adjustment_contrast = look["contrast"]
+	env.adjustment_contrast = look["contrast"] if not Lite.on else 1.0
+	if Lite.on:
+		env.fog_density *= 1.3
+		env.ambient_light_energy *= 1.3
 	land.setup(th)
 	weather.set_kind(Levels.THEMES[th]["weather"], [0.35, 0.7, 1.0, 1.3][Game.setting("gfx")])
 
@@ -120,11 +125,34 @@ func apply_quality() -> void:
 	RenderingServer.directional_shadow_atlas_set_size([2048, 3072, 4096, 6144][q], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW,
 		RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][q])
+	if Lite.on:
+		_lite_quality(q)
+		return
 	var vp := get_viewport()
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][q]
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q == 0 else Viewport.SCREEN_SPACE_AA_DISABLED
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
 	vp.scaling_3d_scale = [0.67, 0.85, 1.0, 1.0][q]
+
+
+## The same four levels for browsers and phones: no screen-space effects there, and one kind of
+## shadow for all, because every other kind would be one more slow shader to compile.
+func _lite_quality(q: int) -> void:
+	env.ssao_enabled = false
+	env.ssil_enabled = false
+	env.ssr_enabled = false
+	env.volumetric_fog_enabled = false
+	env.glow_enabled = q >= 1
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_split_1 = 0.35
+	sun.directional_shadow_max_distance = 70.0
+	var small := Game.weak > 0
+	RenderingServer.directional_shadow_atlas_set_size([1536, 2048, 3072, 4096][q] if not small else 1024, true)
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+	var vp := get_viewport()
+	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X, Viewport.MSAA_4X][q]
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	vp.scaling_3d_scale = [0.7, 0.85, 1.0, 1.0][q] * [1.0, 0.8, 0.62][Game.weak]
 
 
 func follow(at: Vector3) -> void:

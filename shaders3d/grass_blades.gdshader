@@ -2,7 +2,12 @@ shader_type spatial;
 // Little tufts of curved blades for a MultiMesh. Gusts roll over the meadow, bears push the blades
 // aside, and far tufts shrink into the ground instead of popping.
 //   UV.y height along the blade, UV.x a random number per blade   COLOR optional colour per tuft
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded, cull_disabled, world_vertex_coords;
+#else
 render_mode cull_disabled, world_vertex_coords;
+#endif
+#include "lite.gdshaderinc"
 
 uniform vec3 root : source_color = vec3(0.07, 0.20, 0.05);
 uniform vec3 tip : source_color = vec3(0.42, 0.66, 0.16);
@@ -80,4 +85,5 @@ void fragment() {
 	BACKLIGHT = tone * translucency * along;
 	AO = mix(0.35, 1.0, along);
 	AO_LIGHT_AFFECT = 0.4;
+	LITE(0.30)
 }

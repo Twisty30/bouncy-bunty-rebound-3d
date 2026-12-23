@@ -193,6 +193,7 @@ func _ready() -> void:
 	_ambient()
 	done_building = true
 	view._process(0.0)      # so the very first picture is right
+	view.warm(["fx_bolt"] if arena() or theme == "storm" else [])
 
 	if Game.mode == Game.Mode.STORY and Levels.LEVELS[Game.level].has("boss"):
 		boss = BossScript.new()

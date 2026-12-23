@@ -8,9 +8,10 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, skip_
 uniform sampler2D flake_tex : filter_linear, repeat_disable;
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
 
-instance uniform vec4 col_a = vec4(1.0, 0.7, 0.2, 2.0);     // young colour, brightness
-instance uniform vec4 col_b = vec4(1.0, 0.25, 0.05, 1.0);   // old colour, brightness
-instance uniform vec4 look = vec4(0.0, 0.12, 0.0, 0.7);     // 0 streak 1 twinkle 2 mote 3 snowflake; stretch; flicker; body
+#include "res://shaders3d/per_object.gdshaderinc"
+PER_OBJECT vec4 col_a = vec4(1.0, 0.7, 0.2, 2.0);     // young colour, brightness
+PER_OBJECT vec4 col_b = vec4(1.0, 0.25, 0.05, 1.0);   // old colour, brightness
+PER_OBJECT vec4 look = vec4(0.0, 0.12, 0.0, 0.7);     // 0 streak 1 twinkle 2 mote 3 snowflake; stretch; flicker; body
 
 varying flat vec4 col_v;
 varying flat vec2 mode_v;

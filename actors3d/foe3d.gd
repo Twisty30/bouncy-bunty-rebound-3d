@@ -7,6 +7,8 @@ extends Node3D
 ## All the parts are rigid pieces from models/foes.glb and models/bosses.glb. Springs do the
 ## secondary motion, so a hit or a hard landing shakes whatever is loosely attached.
 
+const Lite := preload("res://world3d/lite.gd")
+
 const Mats := preload("res://actors3d/foe_mats.gd")
 
 ## Half the height (for rolling round the middle) and how far each one turns to the side.
@@ -68,7 +70,7 @@ var _blink := 1.5
 var _look := Vector2.ZERO
 var _faces := {}
 var _poses := {}                # name -> [Vector3 value, Vector3 speed]
-var _steam: Array[GPUParticles3D] = []
+var _steam: Array = []          # GPUParticles3D, or CPUParticles3D on browsers and phones
 var _dead := -1.0
 var _bits := []
 var _chain: Array[MeshInstance3D] = []
@@ -170,6 +172,9 @@ func die() -> void:
 
 ## A smoking pipe (or falling cold mist, when `up` is negative) for a boss.
 func _pipe(part: String, at: Vector3, light: Color, shade: Color, up: float) -> void:
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		_pipe_lite(part, at, light, shade, up)
+		return
 	var p := GPUParticles3D.new()
 	var m := ParticleProcessMaterial.new()
 	m.direction = Vector3(0, signf(up), 0)
@@ -201,11 +206,35 @@ func _pipe(part: String, at: Vector3, light: Color, shade: Color, up: float) -> 
 	_steam.append(p)
 
 
+## The same smoke without a particle shader, for browsers and phones.
+func _pipe_lite(part: String, at: Vector3, light: Color, shade: Color, up: float) -> void:
+	var p := CPUParticles3D.new()
+	p.direction = Vector3(0, signf(up), 0)
+	p.spread = 14.0 if up > 0.0 else 70.0
+	p.initial_velocity_min = absf(up) * 0.7
+	p.initial_velocity_max = absf(up) * 1.3
+	p.gravity = Vector3(0, 0.5 * signf(up), 0)
+	p.damping_min = 0.4
+	p.damping_max = 0.8
+	p.scale_amount_min = 0.4
+	p.scale_amount_max = 0.9
+	var quad := QuadMesh.new()
+	quad.material = Mats.steam(light, shade)
+	p.mesh = quad
+	p.amount = 14
+	p.lifetime = 1.1
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.position = at
+	parts[part].add_child(p)
+	_steam.append(p)
+
+
 ## How hard the pipes are puffing, 0..1.
 func _puffing(k: float) -> void:
 	for p in _steam:
 		p.emitting = k > 0.01
-		p.amount_ratio = clampf(k, 0.05, 1.0)
+		if p is GPUParticles3D:
+			p.amount_ratio = clampf(k, 0.05, 1.0)
 
 
 # ------------------------------------------------------------------ every frame
@@ -290,7 +319,7 @@ func _send(what: String, v: float) -> void:
 		return
 	_sent[what] = v
 	for m in meshes:
-		m.set_instance_shader_parameter(what, v)
+		Lite.give(m, what, v)
 
 
 func _fall_apart(delta: float) -> void:
@@ -305,7 +334,7 @@ func _fall_apart(delta: float) -> void:
 		var turned := Basis(b["axis"], b["turn"] * _dead) * (b["from"] as Transform3D).basis
 		turned = turned.scaled(Vector3.ONE * maxf(k, 0.001))
 		m.global_transform = Transform3D(turned, b["mid"] - turned * b["pivot"])
-		m.set_instance_shader_parameter("flash", lit)
+		Lite.give(m, "flash", lit)
 		m.visible = k > 0.002
 
 
@@ -382,9 +411,9 @@ func _eyes(names: Array, open: float, angry: float, look: Vector2, mode := 0, co
 		var side := 1.0
 		if str(names[i]).ends_with("_l"):
 			side = -1.0
-		m.set_instance_shader_parameter("face_a", Vector4(now_open, now_angry * side, look.x, look.y))
-		m.set_instance_shader_parameter("face_b", Vector4(mode, bright, shake, 0.0))
-		m.set_instance_shader_parameter("tint", color)
+		Lite.give(m, "face_a", Vector4(now_open, now_angry * side, look.x, look.y))
+		Lite.give(m, "face_b", Vector4(mode, bright, shake, 0.0))
+		Lite.give(m, "tint", color)
 
 
 ## Two stubby legs under a waddling body. Returns the step phase.
@@ -541,7 +570,7 @@ func _drill(delta: float) -> void:
 	var speed := maxf(absf(_vel.x), moving * 1.1)
 	_miles += speed * delta
 	for n in ["track_l", "track_r"]:
-		(parts[n] as MeshInstance3D).set_instance_shader_parameter("flow", Vector4(_miles / 1.5 * 14.0, 0, 0, 0))
+		Lite.give((parts[n] as MeshInstance3D), "flow", Vector4(_miles / 1.5 * 14.0, 0, 0, 0))
 	parts["bit"].rotation.y -= delta * (13.0 + 4.0 * sin(t * 1.3))
 	var hum := sin(t * 61.0) * 0.006
 	parts["body"].position = rest["body"] + Vector3(hum, absf(sin(t * 9.0)) * 0.008, 0)
@@ -623,7 +652,7 @@ func _ghost(delta: float) -> void:
 	var fx := _spring("tail_x", clampf(back.x, -0.6, 0.6), 38.0, 6.5, delta)
 	var fz := _spring("tail_z", clampf(back.z, -0.6, 0.6), 38.0, 6.5, delta)
 	var fy := _spring("tail_y", clampf(back.y, -0.2, 0.3), 50.0, 8.0, delta)
-	(parts["body"] as MeshInstance3D).set_instance_shader_parameter("flow", Vector4(fx, fy, fz, _seed))
+	Lite.give((parts["body"] as MeshInstance3D), "flow", Vector4(fx, fy, fz, _seed))
 	var shut := 0.85 if hurt else _blinking(delta)
 	var look := _looking("mouth", delta, Vector2(0.0, sin(t) * 0.2))
 	for i in 2:
@@ -1060,7 +1089,7 @@ func _sergeant(delta: float) -> void:
 	if _hit_t < HIT_TIME and mode == 0:
 		mode = 1
 	for n in ["track_l", "track_r"]:
-		(parts[n] as MeshInstance3D).set_instance_shader_parameter("flow", Vector4(_miles / 3.85 * 20.0, 0, 0, 0))
+		Lite.give((parts[n] as MeshInstance3D), "flow", Vector4(_miles / 3.85 * 20.0, 0, 0, 0))
 	parts["bit"].rotation.y -= delta * _spring("whirl", whirl, 40.0, 13.0, delta)
 	var rock := _spring("rock", clampf(-speed * 0.03, -0.12, 0.12), 60.0, 6.0, delta)
 	parts["body"].rotation = Vector3(-rock, 0.05 * beat * amt, 0.018 * sin(t * 2.6))
@@ -1333,7 +1362,7 @@ func _baron(delta: float) -> void:
 	var cx := _spring("cape_x", clampf(back.x, -0.8, 0.8), 40.0, 7.0, delta)
 	var cz := _spring("cape_z", clampf(back.z - 0.05, -0.8, 0.10) - 0.25 * fast, 40.0, 7.0, delta)
 	var cy := _spring("cape_y", 0.30 * fast + 0.25 * spread + 0.05 * late * live, 40.0, 7.0, delta)
-	(parts["cape"] as MeshInstance3D).set_instance_shader_parameter("flow", Vector4(cx, cy, cz, 0.25 + 0.9 * fast + 0.6 * spread))
+	Lite.give((parts["cape"] as MeshInstance3D), "flow", Vector4(cx, cy, cz, 0.25 + 0.9 * fast + 0.6 * spread))
 	glow = maxf(power, _spring("fire", fire, 160.0, 24.0, delta))
 
 

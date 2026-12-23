@@ -2,7 +2,12 @@ shader_type spatial;
 // Leaves, needles, fronds and flowers cut out of a picture: they sway in the wind, let the sun
 // shine through and never look quite the same twice.
 //   COLOR.rgb tint, COLOR.a flutter   UV2.x how far the wind may push, UV2.y open sky (occlusion)
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded, cull_disabled, world_vertex_coords, alpha_to_coverage, depth_draw_opaque;
+#else
 render_mode cull_disabled, world_vertex_coords, alpha_to_coverage, depth_draw_opaque;
+#endif
+#include "lite.gdshaderinc"
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -58,7 +63,14 @@ void vertex() {
 
 void fragment() {
 	vec4 tex = texture(albedo_tex, UV);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	vec2 px = UV * vec2(textureSize(albedo_tex, 0));
+	vec2 sx = dFdx(px);
+	vec2 sy = dFdy(px);
+	float lod = 0.5 * log2(max(max(dot(sx, sx), dot(sy, sy)), 1.0));
+#else
 	float lod = textureQueryLod(albedo_tex, UV).x;
+#endif
 	float a = tex.a * (1.0 + max(lod, 0.0) * 0.22);       // keep far crowns as full as near ones
 	vec3 flat_n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	float facing = abs(dot(flat_n, VIEW));
@@ -91,4 +103,9 @@ void fragment() {
 	ALPHA_SCISSOR_THRESHOLD = cutoff;
 	ALPHA_ANTIALIASING_EDGE = cutoff * 0.7;
 	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(albedo_tex, 0));
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	ALBEDO *= 0.78;
+#endif
+	LITE_BUMP
+	LITE(0.25)
 }

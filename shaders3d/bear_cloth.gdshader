@@ -1,7 +1,12 @@
 // Woven cloth for the bears' hats, capes and cloaks: threads, a velvety sheen toward the edge
 // and, for things that hang (hang = 1), a swing that grows with UV.y (0 shoulders, 1 hem).
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded, cull_back;
+#else
 render_mode cull_back;
+#endif
+#include "lite.gdshaderinc"
 
 uniform vec3 color : source_color = vec3(0.7, 0.15, 0.2);
 uniform float threads = 190.0;          // per unit
@@ -69,4 +74,5 @@ void fragment() {
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(mix(vec3(f.x, f.y, 0.0), vec3(f.y, f.x, 0.0), over), 0.0)).xyz * weave * fade * 0.35);
 	ROUGHNESS = 0.88;
 	SPECULAR = 0.25;
+	LITE(0.00)
 }

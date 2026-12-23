@@ -1,6 +1,11 @@
 shader_type spatial;
 // Royal cloth that hangs from a pole and rolls slowly in the draught. UV.y: 0 at the pole, 1 at the hem.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded, cull_disabled, world_vertex_coords, alpha_to_coverage;
+#else
 render_mode cull_disabled, world_vertex_coords, alpha_to_coverage;
+#endif
+#include "lite.gdshaderinc"
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -35,4 +40,6 @@ void fragment() {
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	ALPHA_ANTIALIASING_EDGE = 0.3;
 	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(albedo_tex, 0));
+	LITE_BUMP
+	LITE(0.00)
 }

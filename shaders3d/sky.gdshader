@@ -1,7 +1,11 @@
 shader_type sky;
 // Sky for every world: gradient, sun or moon, stars and drifting cumulus clouds lit from the
 // sun's side. `flash` lights the clouds up from inside during a thunderstorm.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+// no half resolution pass on browsers and phones: the clouds are drawn along with the rest
+#else
 render_mode use_half_res_pass;
+#endif
 
 uniform vec3 sky_top : source_color = vec3(0.1, 0.3, 0.7);
 uniform vec3 sky_low : source_color = vec3(0.4, 0.7, 1.0);
@@ -41,11 +45,14 @@ vec4 clouds(vec3 d) {
 
 void sky() {
 	vec3 d = EYEDIR;
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 	if (AT_HALF_RES_PASS) {
 		vec4 c = clouds(d);
 		COLOR = c.rgb;
 		ALPHA = c.a;
-	} else {
+	} else
+#endif
+	{
 		float el = d.y;
 		vec3 col = mix(sky_low, sky_top, smoothstep(0.02, 0.62, el));
 		col = mix(haze, col, smoothstep(-0.05, 0.2, el));
@@ -72,7 +79,11 @@ void sky() {
 			col = mix(col, vec3(1.0, 0.9, 0.78) * crater * 1.7, disc * moon);
 			col += moon * vec3(1.0, 0.6, 0.45) * pow(max(s, 0.0), 260.0) * 0.55;
 		}
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+		vec4 c = AT_CUBEMAP_PASS ? vec4(0.0) : clouds(d);
+#else
 		vec4 c = HALF_RES_COLOR;
+#endif
 		vec3 cl = c.rgb * (1.0 + flash * 2.5) + flash * vec3(0.4, 0.45, 0.7) * c.a;
 		if (AT_CUBEMAP_PASS) {
 			c = vec4(cloud * 0.8, 0.0);

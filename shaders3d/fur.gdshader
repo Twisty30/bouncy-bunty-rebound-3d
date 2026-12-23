@@ -6,7 +6,12 @@
 //
 // Vertex colour: rgb = fur colour as it should look (sRGB), a = length (0.6 is normal).
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded, blend_mix, depth_draw_always, cull_back;
+#else
 render_mode blend_mix, depth_draw_always, cull_back;
+#endif
+#include "lite.gdshaderinc"
 #include "fur_common.gdshaderinc"
 
 uniform sampler2D strands : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -23,10 +28,11 @@ uniform float rim_power = 0.6;
 uniform vec3 glow_color : source_color = vec3(0.0);   // crystal-powered fur: glowing hair tips
 uniform float glow = 0.0;
 
-instance uniform float layers = 24.0;
-instance uniform float long_hair = 1.0;
-instance uniform vec3 groom_from = vec3(0.0, 1.0, 0.0);   // in the part's own space
-instance uniform vec4 press = vec4(0.0);                  // a hat sits here: xyz, radius
+#include "res://shaders3d/per_object.gdshaderinc"
+PER_OBJECT float layers = 24.0;
+PER_OBJECT float long_hair = 1.0;
+PER_OBJECT vec3 groom_from = vec3(0.0, 1.0, 0.0);   // in the part's own space
+PER_OBJECT vec4 press = vec4(0.0);                  // a hat sits here: xyz, radius
 
 varying float height;
 varying vec3 fur;
@@ -111,6 +117,13 @@ void fragment() {
 	}
 	ALBEDO = mix(ALBEDO, vec3(1.0), flash);
 	EMISSION = lit + vec3(1.1) * flash;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	// the soft light in the hair tips that light() makes on the desktop
+	vec3 tips = mix(vec3(1.0), sqrt(max(fur, vec3(0.0)) + 0.02), 0.75) * rim_color * occl;
+	ALBEDO = mix(ALBEDO, vec3(dot(ALBEDO, vec3(0.45, 0.45, 0.1))) * vec3(1.15, 1.0, 0.8), 0.30) * vec3(1.10, 1.42, 1.40);
+	EMISSION += tips * (lite_sun * 0.055 + lite_ambient * 0.3) * (0.45 + 1.6 * fres);
+#endif
+	LITE(0.40)
 }
 
 void light() {

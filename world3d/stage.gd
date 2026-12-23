@@ -67,6 +67,7 @@ func add_prop(mark: Node2D, fx: String, size: float) -> void:
 	var light := OmniLight3D.new()
 	light.light_color = Color(0.6, 0.75, 1.0)
 	light.light_energy = 2.2 if big else 0.8
+	Lite.lamp(light)
 	light.omni_range = 4.5 if big else 2.5
 	light.position = Vector3(0, 0.6, 0.8)
 	node.add_child(light)

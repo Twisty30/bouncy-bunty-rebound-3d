@@ -2,6 +2,10 @@
 // warm glow in the lower half, and lids done by squashing the ball into a curved line
 // (happy = 1 closes them as ^ ^, -1 as u u).
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded;
+#endif
+#include "lite.gdshaderinc"
 
 uniform float blink : hint_range(0.0, 1.0) = 0.0;
 uniform float happy : hint_range(-1.0, 1.0) = 0.0;
@@ -46,4 +50,5 @@ void fragment() {
 	EMISSION += vec3(1.0) * flash;
 	ROUGHNESS = mix(0.09, 0.6, blink);
 	SPECULAR = 0.5 * (1.0 - 0.8 * blink);
+	LITE(0.00)
 }

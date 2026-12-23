@@ -1,5 +1,10 @@
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded, cull_back;
+#else
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
+#endif
+#include "lite.gdshaderinc"
 // Solid ice without real transparency (so nothing sorts wrongly): the view ray is bent into
 // the block and picks up cracks at three depths plus a glowing core; edges and tops are frosted.
 
@@ -74,4 +79,5 @@ void fragment() {
 	em += cc * core * pulse * (1.0 + power * 1.4) * (1.0 - fr * 0.55) * (1.0 + inner * 0.9);
 	em += hot(0.3) * heat * smoothstep(0.55, 0.95, 1.0 - COLOR.g) * 0.6;
 	EMISSION = em + vec3(flash * 1.6);
+	LITE(0.00)
 }

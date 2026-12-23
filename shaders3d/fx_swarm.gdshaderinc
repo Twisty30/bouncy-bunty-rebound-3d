@@ -3,11 +3,12 @@
 
 #include "res://shaders3d/fx_common.gdshaderinc"
 
-instance uniform vec4 move = vec4(1.0, 2.0, 2.0, 0.0);    // slowest, fastest, drag, pull up (+) or down (-)
-instance uniform vec4 aim = vec4(0.0, 1.0, 0.0, 1.0);     // direction, spread (0 = straight, 1 = all around)
-instance uniform vec4 area = vec4(0.1, 0.1, 0.1, 0.0);    // birth box, shape: 0 blob 1 ring 2 shell 3 line along +x
-instance uniform vec4 size = vec4(0.3, 0.6, 0.4, 0.5);    // first radius, last radius, randomness, share of the pieces used
-instance uniform vec4 extra = vec4(0.0);                  // birth spread in seconds, swirl, radial (-1..1), flags
+#include "res://shaders3d/per_object.gdshaderinc"
+PER_OBJECT vec4 move = vec4(1.0, 2.0, 2.0, 0.0);    // slowest, fastest, drag, pull up (+) or down (-)
+PER_OBJECT vec4 aim = vec4(0.0, 1.0, 0.0, 1.0);     // direction, spread (0 = straight, 1 = all around)
+PER_OBJECT vec4 area = vec4(0.1, 0.1, 0.1, 0.0);    // birth box, shape: 0 blob 1 ring 2 shell 3 line along +x
+PER_OBJECT vec4 size = vec4(0.3, 0.6, 0.4, 0.5);    // first radius, last radius, randomness, share of the pieces used
+PER_OBJECT vec4 extra = vec4(0.0);                  // birth spread in seconds, swirl, radial (-1..1), flags
 // flags: 1 loop, 2 swirl around z (else y), 4 stay above the floor, 8 bounce on the floor
 
 struct Piece {

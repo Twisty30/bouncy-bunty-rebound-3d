@@ -1,8 +1,9 @@
 // Shared by every 3D effect shader. All effects run on their own clock, handed in per object, so
 // hit-stop, speed changes and pausing just work and nothing depends on the frame rate.
 
-instance uniform vec4 clock = vec4(0.0, 1.0, 1.0, 0.0);   // age, life, gain (0..1, loops), seed
-instance uniform vec4 tint = vec4(1.0);                   // colour (may exceed 1), opacity
+#include "res://shaders3d/per_object.gdshaderinc"
+PER_OBJECT vec4 clock = vec4(0.0, 1.0, 1.0, 0.0);   // age, life, gain (0..1, loops), seed
+PER_OBJECT vec4 tint = vec4(1.0);                   // colour (may exceed 1), opacity
 
 float hash11(float p) {
 	p = fract(p * 0.1031);
@@ -41,6 +42,9 @@ float window(float k, float a, float b) {
 // How far behind this pixel the solid world is (view units). Used for soft edges and ground hugging.
 float gap_behind(sampler2D depth, vec2 uv, mat4 inv_projection, float view_z) {
 	float d = textureLod(depth, uv, 0.0).r;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	d = d * 2.0 - 1.0;       // OpenGL counts depth from -1 to 1
+#endif
 	vec4 p = inv_projection * vec4(uv * 2.0 - 1.0, d, 1.0);
 	return view_z - p.z / p.w;
 }

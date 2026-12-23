@@ -1,5 +1,10 @@
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded, cull_back;
+#else
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
+#endif
+#include "lite.gdshaderinc"
 // Painted metal (and, with other numbers, rubber, leather, brass and stone).
 // Paint chips off the sharp edges, scratches show the metal below, dirt sits in the corners.
 // The model's vertex colours say where: R sharp edge, G occlusion, B free mask.
@@ -109,4 +114,5 @@ void fragment() {
 		em += (hot(vein * 0.55) * vein * 2.4 + hot(0.0) * seams * 1.1) * heat * heats * pulse;
 	}
 	EMISSION = em + vec3(1.0, 0.97, 0.9) * flash * 1.6;
+	LITE(0.00)
 }

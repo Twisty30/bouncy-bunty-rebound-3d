@@ -58,6 +58,7 @@ var trans_t := 0.0
 var trans_phase := 0       # 0 idle, 1 closing, 2 covered (scene swaps), 3 opening
 var trans_frames := 0
 var trans_action := Callable()
+var trans_word := Label.new()     # "LOADING", for browsers and phones
 
 var stop_left := 0.0       # hit-stop time left (real seconds)
 var last_us := 0
@@ -68,6 +69,9 @@ var pause_handler := Callable()   # the level's toggle_pause while a level is ru
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	save.load(SAVE_PATH)
+	get_tree().quit_on_go_back = false
+	if has_window():
+		get_window().min_size = Vector2i(640, 360)
 	var theme := Theme.new()
 	theme.default_font = FONT
 	theme.default_font_size = 20
@@ -97,6 +101,16 @@ func _ready() -> void:
 	trans.centered = false
 	trans.visible = false
 	trans_layer.add_child(trans)
+	trans_word.text = "LOADING"
+	trans_word.add_theme_font_size_override("font_size", 26)
+	trans_word.add_theme_color_override("font_color", Color(1, 0.96, 0.84))
+	trans_word.add_theme_color_override("font_outline_color", Color(0.11, 0.09, 0.2))
+	trans_word.add_theme_constant_override("outline_size", 8)
+	trans_word.set_anchors_preset(Control.PRESET_FULL_RECT)
+	trans_word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	trans_word.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	trans_word.visible = false
+	trans_layer.add_child(trans_word)
 
 	touch = TouchScript.new()
 	add_child(touch)
@@ -108,6 +122,7 @@ func _process(_delta: float) -> void:
 	var now := Time.get_ticks_usec()
 	var dt := minf((now - last_us) / 1000000.0, 0.1)
 	last_us = now
+	_watch_speed(dt)
 	if stop_left > 0.0:
 		stop_left -= dt
 		if stop_left <= 0.0:
@@ -131,12 +146,16 @@ func _process(_delta: float) -> void:
 				Engine.time_scale = 1.0
 				stop_left = 0.0
 				get_tree().paused = false
+				trans_word.visible = RenderingServer.get_current_rendering_method() == "gl_compatibility"
+				if trans_word.visible:
+					await RenderingServer.frame_post_draw     # let the word appear before the work starts
 				trans_action.call()
 			trans.frame = f
 		2:
 			trans_frames += 1
-			if trans_frames >= 4:
+			if trans_frames >= 5:
 				trans_phase = 3
+				trans_word.visible = false
 				trans_t = hold / float(d[0])
 		3:
 			trans_t += dt * 1.6
@@ -151,6 +170,10 @@ func _process(_delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause") and pause_handler.is_valid() and trans_phase == 0:
 		pause_handler.call()
+	if event is InputEventKey and event.pressed and not event.echo and has_window() \
+			and (event.keycode == KEY_F11 or (event.keycode == KEY_ENTER and event.alt_pressed)):
+		set_setting("window", 0 if int(setting("window")) > 0 else 2)
+		get_viewport().set_input_as_handled()
 	if event is InputEventKey:
 		last_device = "keys"
 	elif event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.5):
@@ -424,7 +447,14 @@ func erase_save() -> void:
 # ---------------------------------------------------------------- settings
 
 ## gfx: 0 low .. 3 ultra. cam: 0 side view, 1 three-quarter, 2 close up (see world3d/camera.gd).
-const DEFAULTS := {"touch": 0, "music": 7, "sfx": 8, "shake": true, "fullscreen": false, "gfx": 2, "cam": 0}
+## window: 0 windowed, 1 borderless (fills the screen, quick to switch away from), 2 fullscreen.
+## gfx_auto: browsers and phones may lower the graphics by themselves until you pick a level.
+static var DEFAULTS := {"touch": 0, "music": 7, "sfx": 8, "shake": true, "window": 0,
+	"gfx": 0 if OS.has_feature("mobile") else 1 if OS.has_feature("web") else 2, "gfx_auto": true, "cam": 0}
+const WINDOW_NAMES := ["WINDOWED", "BORDERLESS", "FULLSCREEN"]
+var weak := 0              # 0..2: a slow phone gets an even smaller 3D picture
+var slow_t := 0.0
+var slow_frames := 0
 
 
 func setting(key: String) -> Variant:
@@ -433,6 +463,9 @@ func setting(key: String) -> Variant:
 
 func set_setting(key: String, value: Variant) -> void:
 	save.set_value("settings", key, value)
+	if key == "gfx":
+		save.set_value("settings", "gfx_auto", false)
+		weak = 0
 	save.save(SAVE_PATH)
 	apply_settings()
 
@@ -440,13 +473,62 @@ func set_setting(key: String, value: Variant) -> void:
 func apply_settings() -> void:
 	var m: int = setting("music")
 	music_player.volume_db = linear_to_db(maxf(m / 10.0 * 0.5, 0.0001))
-	var want_full: bool = setting("fullscreen")
-	if not OS.has_feature("web") and not OS.has_feature("mobile"):
-		var is_full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
-		if want_full != is_full:
-			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if want_full else DisplayServer.WINDOW_MODE_WINDOWED)
+	if has_window():
+		const FULL := [DisplayServer.WINDOW_MODE_WINDOWED, DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
+		var is_now := maxi(FULL.find(DisplayServer.window_get_mode()), 0)     # maximized counts as windowed
+		if is_now != int(setting("window")):
+			DisplayServer.window_set_mode(FULL[setting("window")])
 	if touch != null:
 		touch.refresh()
+
+
+## Does the game run in a window of its own (not in a browser or on a phone)?
+func has_window() -> bool:
+	return not OS.has_feature("web") and not OS.has_feature("mobile")
+
+
+## Too slow for a while? Then take the graphics down a notch (browsers and phones only).
+func _watch_speed(dt: float) -> void:
+	if has_window() or not setting("gfx_auto") or not pause_handler.is_valid() or trans_phase != 0 or get_tree().paused:
+		slow_t = -3.0        # let a new level settle first
+		slow_frames = 0
+		return
+	slow_t += dt
+	if slow_t <= 0.0:
+		return
+	slow_frames += 1
+	if slow_t < 4.0:
+		return
+	var fps := slow_frames / slow_t
+	slow_t = 0.0
+	slow_frames = 0
+	if fps >= 40.0 or (int(setting("gfx")) == 0 and weak == 2):
+		return
+	if int(setting("gfx")) > 0:
+		save.set_value("settings", "gfx", int(setting("gfx")) - 1)
+		save.save(SAVE_PATH)
+	else:
+		weak += 1
+	var sc := get_tree().current_scene
+	if sc != null and sc.get("view") != null:
+		sc.view.apply_quality()
+
+
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_WM_GO_BACK_REQUEST:      # Android's back button or swipe
+			if pause_handler.is_valid():
+				pause_handler.call()
+			elif get_tree().current_scene != null and get_tree().current_scene.get("page") == "main":
+				get_tree().quit()
+			else:
+				var ev := InputEventAction.new()
+				ev.action = "back"
+				ev.pressed = true
+				Input.parse_input_event(ev)
+		NOTIFICATION_APPLICATION_PAUSED:      # a phone call, or another app in front
+			if pause_handler.is_valid() and not get_tree().paused:
+				pause_handler.call()
 
 
 ## Touch controls: 0 = auto (on when the device has a touchscreen), 1 = on, 2 = off.
@@ -677,6 +759,8 @@ func _debug_goto(scene: String) -> void:
 		"cutscene":
 			cutscene = parts[1]
 			path = "res://cutscene.tscn"
+		"boot":
+			path = "res://boot.tscn"
 		"map", "options", "shop":
 			menu_page = parts[0]
 		"storypage":

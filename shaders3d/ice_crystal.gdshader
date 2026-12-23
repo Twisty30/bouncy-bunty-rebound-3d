@@ -1,6 +1,11 @@
 shader_type spatial;
 // Clear blue ice: bright rims, cloudy cracks that seem to lie deep inside, a cold glow of its own.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded, world_vertex_coords;
+#else
 render_mode world_vertex_coords;
+#endif
+#include "lite.gdshaderinc"
 
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;      // noise_rgba.png
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
@@ -38,4 +43,6 @@ void fragment() {
 	BACKLIGHT = pale * 0.5;
 	EMISSION = (mix(deep, pale, clamp(veil * 0.6 + rim, 0.0, 1.0)) * (0.35 + rim)) * glow * up;
 	AO = UV2.y;
+	LITE_BUMP
+	LITE(0.00)
 }

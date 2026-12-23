@@ -21,8 +21,10 @@ var lead := 0.0
 var sway := 0.0
 var kick := 0.0                  # fov punch, fades by itself
 var shake := 0.0                 # in units
-var peek := Vector2.ZERO         # right stick / right mouse button: look around
+var peek := Vector2.ZERO         # right stick / mouse drag / swipe: look around
 var peek_drag := Vector2.ZERO
+var mouse_held := false
+var finger := -1                 # the finger that swipes the view round
 var fixed := {}                  # boss arenas and cutscenes: {"at", "dist", "yaw", "pitch"}
 var min_x := -INF
 var max_x := INF
@@ -46,8 +48,32 @@ func apply_quality() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
-		peek_drag = (peek_drag + event.relative * Vector2(-0.22, -0.16)).clamp(Vector2(-55, -30), Vector2(55, 14))
+	if event is InputEventMouseMotion and event.device != InputEvent.DEVICE_ID_EMULATION \
+			and event.button_mask & (MOUSE_BUTTON_MASK_RIGHT | MOUSE_BUTTON_MASK_LEFT):
+		mouse_held = true
+		_drag(event.relative)
+
+
+## Swipe anywhere that is not a touch button to look around. Any finger will do, so you can run
+## and jump with your thumbs at the same time.
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed and not Game.touch.owns(event.position):
+			finger = event.index
+		elif not event.pressed and event.index == finger:
+			finger = -1
+	elif event is InputEventScreenDrag and event.index == finger:
+		_drag(event.relative)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED:
+		finger = -1
+		mouse_held = false
+
+
+func _drag(by: Vector2) -> void:
+	peek_drag = (peek_drag + by * Vector2(-0.22, -0.16)).clamp(Vector2(-55, -30), Vector2(55, 14))
 
 
 ## focus: where the bears are. vel: their average speed in units per second. spread: how far
@@ -92,11 +118,12 @@ func update(delta: float, focus: Vector3, vel: Vector3, spread: float) -> void:
 	pitch = lerpf(pitch, want_pitch, 1.0 - exp(-3.0 * delta))
 	sway = lerpf(sway, clampf(vel.x * 0.32, -3.4, 3.4), 1.0 - exp(-2.0 * delta))
 
-	# look around with the right stick or by dragging with the right mouse button
+	# look around with the right stick, by dragging with the mouse or by swiping; let go and it swings back
 	var stick := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
 	if stick.length() < 0.2:
 		stick = Vector2.ZERO
-	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+	mouse_held = mouse_held and (Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
+	if not mouse_held and finger < 0:
 		peek_drag = peek_drag.lerp(Vector2.ZERO, 1.0 - exp(-4.0 * delta))
 	peek = peek.lerp(stick * Vector2(-45, -20) + peek_drag, 1.0 - exp(-8.0 * delta))
 

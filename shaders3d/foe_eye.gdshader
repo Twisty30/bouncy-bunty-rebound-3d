@@ -1,5 +1,10 @@
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded, cull_back;
+#else
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
+#endif
+#include "lite.gdshaderinc"
 // Wet eyeball that looks along its own +Z. `power` shrinks the pupil and lights the iris.
 
 #include "res://shaders3d/foe_common.gdshaderinc"
@@ -34,4 +39,5 @@ void fragment() {
 	CLEARCOAT_ROUGHNESS = 0.03;
 	AO = mix(0.45, 1.0, COLOR.g);
 	EMISSION = glow * power * ((inside - pup) * 1.1 + inside * 0.15) + white * 0.06 + ic * inside * 0.12 * (1.0 - pup) + vec3(flash * 1.6);
+	LITE(0.00)
 }

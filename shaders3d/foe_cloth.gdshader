@@ -1,10 +1,16 @@
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded, cull_disabled;
+#else
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+#endif
+#include "lite.gdshaderinc"
 // Capes and pennants: uv.y 0 = where it is pinned, 1 = the loose end. flow = drag, flow.w = flap speed.
 
 #include "res://shaders3d/foe_common.gdshaderinc"
 
-instance uniform vec4 flow = vec4(0.0, 0.0, 0.0, 0.0);
+#include "res://shaders3d/per_object.gdshaderinc"
+PER_OBJECT vec4 flow = vec4(0.0, 0.0, 0.0, 0.0);
 
 uniform vec3 outside : source_color = vec3(0.16, 0.10, 0.28);
 uniform vec3 lining : source_color = vec3(0.72, 0.08, 0.14);
@@ -37,4 +43,5 @@ void fragment() {
 	AO = mix(0.5, 1.0, COLOR.g);
 	float f = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	EMISSION = c * f * f * 0.25 + vec3(flash * 1.6);
+	LITE(0.00)
 }

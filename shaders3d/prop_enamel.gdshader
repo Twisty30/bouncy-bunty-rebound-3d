@@ -1,4 +1,8 @@
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded;
+#endif
+#include "lite.gdshaderinc"
 // Thick glossy enamel or candy: the heart, the spring cap, the power-up icons.
 #include "prop_common.gdshaderinc"
 uniform sampler2D orm_tex : repeat_enable, filter_linear_mipmap_anisotropic;
@@ -29,4 +33,5 @@ void fragment() {
 	vec3 ray = mirror_ray(VIEW, n, INV_VIEW_MATRIX);
 	float win = smoothstep(0.945, 0.965, dot(ray, normalize(vec3(-0.45, 0.62, 0.64)))) * gloss;
 	EMISSION = vec3(win * (0.35 + studio_gain * 1.3)) + rim * prop_tint.rgb * (f * 0.75 + 0.25) * glow * 2.0 + st * (0.045 + 0.35 * fresnel(VIEW, n, 5.0)) * studio_gain * 1.6 * gloss + vec3(prop_flash * 0.8);
+	LITE(0.00)
 }

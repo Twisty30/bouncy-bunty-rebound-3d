@@ -1,4 +1,8 @@
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded;
+#endif
+#include "lite.gdshaderinc"
 // Small lights: lamps, lever knobs, runes, coals, the clock face. prop_state mixes from color_off
 // to color. mode 1 = coals (dark crust with glowing cracks), 2 = runes (a slow pulse).
 #include "prop_common.gdshaderinc"
@@ -37,4 +41,5 @@ void fragment() {
 		EMISSION = (mix(c * 0.55, mix(c, vec3(1.0), 0.22), pow(nv, 2.5))) * energy;
 	}
 	EMISSION += vec3(prop_flash);
+	LITE(0.00)
 }
