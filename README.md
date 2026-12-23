@@ -11,6 +11,13 @@ King Bear is back. He has smashed the Rebound Crystal, the thing that keeps the 
 bouncy, and handed a shard to each of his four generals. Run, jump, dash, wall-kick and claw
 through 50 levels across five worlds, beat five bosses and put the crystal back together.
 
+![Bunty in the green hills, in front of a windmill](logo/screenshot_1_hills.png)
+
+| | |
+| --- | --- |
+| ![Snowy forest with grumpy ice blocks overhead](logo/screenshot_2_snow.png) | ![Clouds and lightning coils in the storm](logo/screenshot_3_storm.png) |
+| ![Fire vents and lava in King Bear's castle](logo/screenshot_4_castle.jpg) | ![Boss fight against Blockhead the Cold](logo/screenshot_5_boss.png) |
+
 **Highlights**
 
 - 50 hand-built levels in 5 themed worlds, each with its own song and a boss at the end
@@ -202,7 +209,7 @@ them and draws the 3D world. That is why everything feels the same as before.
 | `props3d/` | Coins, crates, platforms, portals (`props.gd`), and trees, flowers, castle pieces (`nature.gd`) |
 | `fx3d/` | Every effect in 3D: claws, booms, lightning, confetti |
 | `models/`, `textures3d/`, `shaders3d/` | The models, textures and shaders they use |
-| `logo/` | App icon, Android icon layers, title and itch.io cover |
+| `logo/` | App icon, Android icon layers, title, itch.io cover and screenshots |
 | `blender/` | The Blender and Python scripts that made all models and textures. Run one again to change a model |
 
 **The game itself**
